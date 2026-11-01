@@ -1,0 +1,17 @@
+{
+  "name": "dtp-frontend-checks",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc --noEmit --project tsconfig.json",
+    "typecheck:watch": "npm run typecheck -- --watch",
+    "ci": "biome ci && npm run typecheck",
+    "lint": "biome lint",
+    "lint:fix": "biome lint --write",
+    "format": "biome format",
+    "format:fix": "biome format --write"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.4",
+    "typescript": "7.0.2"
+  }
+}

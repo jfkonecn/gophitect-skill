@@ -1,0 +1,10 @@
+{
+  "id": "first-order", "version": "1.0", "description": "Linear processing time t = k × n", "predicts": "operation elapsed time", "output_unit": "ms",
+  "parameters": {
+    "n": {"unit": "byte", "description": "Input size", "minimum": 0, "validated_maximum": 65536},
+    "k": {"unit": "ms/byte", "description": "Measured cost per byte for the selected implementation and hardware", "minimum": 0, "coefficient": true}
+  },
+  "conditions": ["Fixed implementation, hardware, allocation strategy and input distribution", "No queueing, contention, network or storage delay included", "n <= 65536 bytes is an illustrative domain, not a measured calibration"],
+  "coefficients": ["k must be supplied; no empirical coefficient is bundled"],
+  "source": "Demonstration of t = k*n; no benchmark dataset", "validation_status": "illustrative", "uncertainty": "Unknown; not empirically validated", "references": [], "script": "first-order.lua"
+}

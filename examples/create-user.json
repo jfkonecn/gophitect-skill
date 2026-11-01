@@ -1,0 +1,794 @@
+{
+  "version": "0.1",
+  "id": "create-user-pipeline",
+  "name": "CreateUser",
+  "description": "Plan a concurrent HTTP user-creation endpoint with explicit success, invalid-input, uniqueness-conflict and storage-failure paths.",
+  "types": {
+    "HTTPRequest": {
+      "description": "Incoming request for POST /users",
+      "fields": {
+        "method": "string",
+        "path": "string",
+        "content_type": "string",
+        "body": "bytes",
+        "context": "cancellation/deadline"
+      }
+    },
+    "UserInput": {
+      "description": "Untrusted decoded JSON object",
+      "fields": {
+        "email": "unknown until validated",
+        "display_name": "unknown until validated"
+      }
+    },
+    "ValidatedUser": {
+      "description": "Validated values; email normalized by the declared policy",
+      "fields": {
+        "email": "string",
+        "display_name": "string"
+      }
+    },
+    "UserRecord": {
+      "description": "Immutable stored/public user",
+      "fields": {
+        "id": "UUID string",
+        "email": "normalized string",
+        "display_name": "string",
+        "created_at": "UTC RFC3339 timestamp"
+      }
+    },
+    "RequestError": {
+      "description": "Declared operation error outcome",
+      "fields": {
+        "status": "integer",
+        "code": "string",
+        "public_message": "string",
+        "internal_cause": "private optional diagnostic"
+      }
+    },
+    "HTTPResponse": {
+      "description": "HTTP response envelope",
+      "fields": {
+        "status": "integer",
+        "headers": "string map",
+        "body": "JSON public user or {error:{code,message}}"
+      }
+    }
+  },
+  "inputs": [
+    {
+      "id": "request",
+      "type": "HTTPRequest",
+      "required": true
+    }
+  ],
+  "outputs": [
+    {
+      "id": "response",
+      "type": "HTTPResponse",
+      "required": true
+    }
+  ],
+  "operations": [
+    {
+      "id": "receive",
+      "type": "I/O",
+      "description": "Receive POST /users; enforce application/json and a 64 KiB body limit.",
+      "inputs": [
+        {
+          "id": "request",
+          "type": "HTTPRequest",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "body",
+          "type": "bytes",
+          "required": true
+        },
+        {
+          "id": "rejected",
+          "type": "RequestError",
+          "required": true
+        }
+      ],
+      "constraints": [
+        "Accept POST /users with application/json only. Reject oversized bodies with 413 and unsupported content type with 415. Request context deadline is 2 seconds."
+      ],
+      "errors": [
+        "rejected: transport or media-type failure"
+      ],
+      "side_effects": [
+        "Read bounded HTTP request body"
+      ]
+    },
+    {
+      "id": "decode",
+      "type": "Transform",
+      "description": "Decode exactly one UTF-8 JSON object without modifying request bytes.",
+      "inputs": [
+        {
+          "id": "body",
+          "type": "bytes",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "candidate",
+          "type": "UserInput",
+          "required": true
+        },
+        {
+          "id": "malformed",
+          "type": "RequestError",
+          "required": true
+        }
+      ],
+      "constraints": [
+        "Reject trailing JSON values and duplicate keys. Accept only email and display_name fields."
+      ],
+      "errors": [
+        "malformed: invalid JSON or unsupported fields; HTTP 400"
+      ],
+      "side_effects": [],
+      "model": {
+        "id": "first-order",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 1024,
+            "unit": "byte",
+            "status": "estimated",
+            "description": "Planning workload size, not an observed measurement"
+          },
+          "k": {
+            "value": 0.001,
+            "unit": "ms/byte",
+            "status": "estimated",
+            "description": "Synthetic demonstration coefficient, not a measured decoder cost. Replace with a benchmark on the chosen implementation and hardware.",
+            "provenance": "Illustrative example only; no empirical calibration"
+          }
+        }
+      }
+    },
+    {
+      "id": "validate",
+      "type": "Validate",
+      "description": "Validate and normalize the candidate according to the application email policy.",
+      "inputs": [
+        {
+          "id": "candidate",
+          "type": "UserInput",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "valid",
+          "type": "ValidatedUser",
+          "required": true
+        },
+        {
+          "id": "invalid",
+          "type": "RequestError",
+          "required": true
+        }
+      ],
+      "constraints": [
+        "email is required, <=254 characters, with one @ and nonempty local/domain components; reject whitespace and control characters.",
+        "Application identity policy: trim outer whitespace then lowercase the entire email; this explicitly treats local parts as case-insensitive.",
+        "display_name is required, trimmed, between 1 and 100 Unicode code points; reject control characters."
+      ],
+      "errors": [
+        "invalid: contract violation; HTTP 422"
+      ],
+      "side_effects": []
+    },
+    {
+      "id": "construct",
+      "type": "Transform",
+      "description": "Construct a new immutable user record with a new identifier and creation timestamp.",
+      "inputs": [
+        {
+          "id": "valid",
+          "type": "ValidatedUser",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "user",
+          "type": "UserRecord",
+          "required": true
+        }
+      ],
+      "constraints": [
+        "Generate a collision-resistant UUID and UTC timestamp. Preserve normalized email and validated display name."
+      ],
+      "errors": [],
+      "side_effects": []
+    },
+    {
+      "id": "persist",
+      "type": "Write",
+      "description": "Atomically insert the user; enforce normalized-email uniqueness in persistent storage.",
+      "inputs": [
+        {
+          "id": "user",
+          "type": "UserRecord",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "saved",
+          "type": "UserRecord",
+          "required": true
+        },
+        {
+          "id": "duplicate",
+          "type": "RequestError",
+          "required": true
+        },
+        {
+          "id": "failed",
+          "type": "RequestError",
+          "required": true
+        }
+      ],
+      "constraints": [
+        "Concurrent inserts for the same normalized email yield exactly one successful creation; every other insert returns a conflict.",
+        "Do not implement uniqueness with a check-then-insert race.",
+        "Commit must complete before emitting saved. No partial record may remain after a failed transaction.",
+        "A timeout with unknown commit outcome must never be reported as confirmed rollback; return 503 and advise lookup before retry."
+      ],
+      "errors": [
+        "duplicate: unique constraint violation; HTTP 409",
+        "failed: storage unavailable, transaction failure or unknown commit outcome; HTTP 503"
+      ],
+      "side_effects": [
+        "Insert one durable user row on success; allocate unique identity"
+      ],
+      "algorithm": "Implementation selected later; storage must provide atomic insert and a unique normalized-email constraint"
+    },
+    {
+      "id": "bad-request",
+      "type": "Transform",
+      "description": "Construct an HTTP error response preserving the declared 400, 413 or 415 status.",
+      "inputs": [
+        {
+          "id": "error",
+          "type": "RequestError",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "response",
+          "type": "HTTPResponse",
+          "required": true
+        }
+      ],
+      "constraints": [
+        "JSON content type; no stack traces, database details or sensitive internal data in output."
+      ],
+      "errors": [],
+      "side_effects": []
+    },
+    {
+      "id": "invalid-input",
+      "type": "Transform",
+      "description": "Construct HTTP 422 validation response.",
+      "inputs": [
+        {
+          "id": "error",
+          "type": "RequestError",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "response",
+          "type": "HTTPResponse",
+          "required": true
+        }
+      ],
+      "constraints": [
+        "JSON content type; no stack traces, database details or sensitive internal data in output.",
+        "Response status is 422."
+      ],
+      "errors": [],
+      "side_effects": []
+    },
+    {
+      "id": "conflict",
+      "type": "Transform",
+      "description": "Construct HTTP 409 email-already-exists response.",
+      "inputs": [
+        {
+          "id": "error",
+          "type": "RequestError",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "response",
+          "type": "HTTPResponse",
+          "required": true
+        }
+      ],
+      "constraints": [
+        "JSON content type; no stack traces, database details or sensitive internal data in output.",
+        "Response status is 409."
+      ],
+      "errors": [],
+      "side_effects": []
+    },
+    {
+      "id": "unavailable",
+      "type": "Transform",
+      "description": "Construct HTTP 503 storage failure response; hide internal details.",
+      "inputs": [
+        {
+          "id": "error",
+          "type": "RequestError",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "response",
+          "type": "HTTPResponse",
+          "required": true
+        }
+      ],
+      "constraints": [
+        "JSON content type; no stack traces, database details or sensitive internal data in output.",
+        "Response status is 503."
+      ],
+      "errors": [],
+      "side_effects": []
+    },
+    {
+      "id": "created",
+      "type": "Transform",
+      "description": "Construct HTTP 201 with public user data and Location: /users/{id}.",
+      "inputs": [
+        {
+          "id": "user",
+          "type": "UserRecord",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "response",
+          "type": "HTTPResponse",
+          "required": true
+        }
+      ],
+      "constraints": [
+        "JSON content type; no stack traces, database details or sensitive internal data in output.",
+        "Response status is 201."
+      ],
+      "errors": [],
+      "side_effects": []
+    },
+    {
+      "id": "respond",
+      "type": "Return",
+      "description": "Write exactly one response and complete this request execution scope.",
+      "inputs": [
+        {
+          "id": "response",
+          "type": "HTTPResponse",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "result",
+          "type": "HTTPResponse",
+          "required": true
+        }
+      ],
+      "constraints": [
+        "The response input is a merge of mutually exclusive execution outcomes, not a join requiring every producer.",
+        "Do not retry a response after partial network delivery."
+      ],
+      "errors": [
+        "Client disconnect: stop response transmission; retain any already committed user"
+      ],
+      "side_effects": [
+        "Write HTTP status, headers and response body"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "request-in",
+      "from": {
+        "operation": "$pipeline",
+        "port": "request"
+      },
+      "to": {
+        "operation": "receive",
+        "port": "request"
+      },
+      "delivery": "once-per-selected-outcome within one request; no automatic retries",
+      "ordering": "causal within a request; no ordering across requests",
+      "ownership": "immutable value transferred to receiver",
+      "buffer": {
+        "capacity": 0,
+        "unit": "items"
+      }
+    },
+    {
+      "id": "body",
+      "from": {
+        "operation": "receive",
+        "port": "body"
+      },
+      "to": {
+        "operation": "decode",
+        "port": "body"
+      },
+      "delivery": "once-per-selected-outcome within one request; no automatic retries",
+      "ordering": "causal within a request; no ordering across requests",
+      "ownership": "immutable value transferred to receiver",
+      "buffer": {
+        "capacity": 0,
+        "unit": "items"
+      },
+      "condition": {
+        "outcome": "body",
+        "description": "Take this edge only when the source emits this outcome."
+      }
+    },
+    {
+      "id": "receive-error",
+      "from": {
+        "operation": "receive",
+        "port": "rejected"
+      },
+      "to": {
+        "operation": "bad-request",
+        "port": "error"
+      },
+      "delivery": "once-per-selected-outcome within one request; no automatic retries",
+      "ordering": "causal within a request; no ordering across requests",
+      "ownership": "immutable value transferred to receiver",
+      "buffer": {
+        "capacity": 0,
+        "unit": "items"
+      },
+      "condition": {
+        "outcome": "rejected",
+        "description": "Take this edge only when the source emits this outcome."
+      }
+    },
+    {
+      "id": "decoded",
+      "from": {
+        "operation": "decode",
+        "port": "candidate"
+      },
+      "to": {
+        "operation": "validate",
+        "port": "candidate"
+      },
+      "delivery": "once-per-selected-outcome within one request; no automatic retries",
+      "ordering": "causal within a request; no ordering across requests",
+      "ownership": "immutable value transferred to receiver",
+      "buffer": {
+        "capacity": 0,
+        "unit": "items"
+      },
+      "condition": {
+        "outcome": "candidate",
+        "description": "Take this edge only when the source emits this outcome."
+      }
+    },
+    {
+      "id": "decode-error",
+      "from": {
+        "operation": "decode",
+        "port": "malformed"
+      },
+      "to": {
+        "operation": "bad-request",
+        "port": "error"
+      },
+      "delivery": "once-per-selected-outcome within one request; no automatic retries",
+      "ordering": "causal within a request; no ordering across requests",
+      "ownership": "immutable value transferred to receiver",
+      "buffer": {
+        "capacity": 0,
+        "unit": "items"
+      },
+      "condition": {
+        "outcome": "malformed",
+        "description": "Take this edge only when the source emits this outcome."
+      }
+    },
+    {
+      "id": "validated",
+      "from": {
+        "operation": "validate",
+        "port": "valid"
+      },
+      "to": {
+        "operation": "construct",
+        "port": "valid"
+      },
+      "delivery": "once-per-selected-outcome within one request; no automatic retries",
+      "ordering": "causal within a request; no ordering across requests",
+      "ownership": "immutable value transferred to receiver",
+      "buffer": {
+        "capacity": 0,
+        "unit": "items"
+      },
+      "condition": {
+        "outcome": "valid",
+        "description": "Take this edge only when the source emits this outcome."
+      }
+    },
+    {
+      "id": "validation-error",
+      "from": {
+        "operation": "validate",
+        "port": "invalid"
+      },
+      "to": {
+        "operation": "invalid-input",
+        "port": "error"
+      },
+      "delivery": "once-per-selected-outcome within one request; no automatic retries",
+      "ordering": "causal within a request; no ordering across requests",
+      "ownership": "immutable value transferred to receiver",
+      "buffer": {
+        "capacity": 0,
+        "unit": "items"
+      },
+      "condition": {
+        "outcome": "invalid",
+        "description": "Take this edge only when the source emits this outcome."
+      }
+    },
+    {
+      "id": "record",
+      "from": {
+        "operation": "construct",
+        "port": "user"
+      },
+      "to": {
+        "operation": "persist",
+        "port": "user"
+      },
+      "delivery": "once-per-selected-outcome within one request; no automatic retries",
+      "ordering": "causal within a request; no ordering across requests",
+      "ownership": "immutable value transferred to receiver",
+      "buffer": {
+        "capacity": 0,
+        "unit": "items"
+      }
+    },
+    {
+      "id": "committed",
+      "from": {
+        "operation": "persist",
+        "port": "saved"
+      },
+      "to": {
+        "operation": "created",
+        "port": "user"
+      },
+      "delivery": "once-per-selected-outcome within one request; no automatic retries",
+      "ordering": "causal within a request; no ordering across requests",
+      "ownership": "immutable value transferred to receiver",
+      "buffer": {
+        "capacity": 0,
+        "unit": "items"
+      },
+      "condition": {
+        "outcome": "saved",
+        "description": "Take this edge only when the source emits this outcome."
+      }
+    },
+    {
+      "id": "email-conflict",
+      "from": {
+        "operation": "persist",
+        "port": "duplicate"
+      },
+      "to": {
+        "operation": "conflict",
+        "port": "error"
+      },
+      "delivery": "once-per-selected-outcome within one request; no automatic retries",
+      "ordering": "causal within a request; no ordering across requests",
+      "ownership": "immutable value transferred to receiver",
+      "buffer": {
+        "capacity": 0,
+        "unit": "items"
+      },
+      "condition": {
+        "outcome": "duplicate",
+        "description": "Take this edge only when the source emits this outcome."
+      }
+    },
+    {
+      "id": "storage-failure",
+      "from": {
+        "operation": "persist",
+        "port": "failed"
+      },
+      "to": {
+        "operation": "unavailable",
+        "port": "error"
+      },
+      "delivery": "once-per-selected-outcome within one request; no automatic retries",
+      "ordering": "causal within a request; no ordering across requests",
+      "ownership": "immutable value transferred to receiver",
+      "buffer": {
+        "capacity": 0,
+        "unit": "items"
+      },
+      "condition": {
+        "outcome": "failed",
+        "description": "Take this edge only when the source emits this outcome."
+      }
+    },
+    {
+      "id": "bad-request-response",
+      "from": {
+        "operation": "bad-request",
+        "port": "response"
+      },
+      "to": {
+        "operation": "respond",
+        "port": "response"
+      },
+      "delivery": "once-per-selected-outcome within one request; no automatic retries",
+      "ordering": "causal within a request; no ordering across requests",
+      "ownership": "immutable value transferred to receiver",
+      "buffer": {
+        "capacity": 0,
+        "unit": "items"
+      }
+    },
+    {
+      "id": "invalid-input-response",
+      "from": {
+        "operation": "invalid-input",
+        "port": "response"
+      },
+      "to": {
+        "operation": "respond",
+        "port": "response"
+      },
+      "delivery": "once-per-selected-outcome within one request; no automatic retries",
+      "ordering": "causal within a request; no ordering across requests",
+      "ownership": "immutable value transferred to receiver",
+      "buffer": {
+        "capacity": 0,
+        "unit": "items"
+      }
+    },
+    {
+      "id": "conflict-response",
+      "from": {
+        "operation": "conflict",
+        "port": "response"
+      },
+      "to": {
+        "operation": "respond",
+        "port": "response"
+      },
+      "delivery": "once-per-selected-outcome within one request; no automatic retries",
+      "ordering": "causal within a request; no ordering across requests",
+      "ownership": "immutable value transferred to receiver",
+      "buffer": {
+        "capacity": 0,
+        "unit": "items"
+      }
+    },
+    {
+      "id": "unavailable-response",
+      "from": {
+        "operation": "unavailable",
+        "port": "response"
+      },
+      "to": {
+        "operation": "respond",
+        "port": "response"
+      },
+      "delivery": "once-per-selected-outcome within one request; no automatic retries",
+      "ordering": "causal within a request; no ordering across requests",
+      "ownership": "immutable value transferred to receiver",
+      "buffer": {
+        "capacity": 0,
+        "unit": "items"
+      }
+    },
+    {
+      "id": "created-response",
+      "from": {
+        "operation": "created",
+        "port": "response"
+      },
+      "to": {
+        "operation": "respond",
+        "port": "response"
+      },
+      "delivery": "once-per-selected-outcome within one request; no automatic retries",
+      "ordering": "causal within a request; no ordering across requests",
+      "ownership": "immutable value transferred to receiver",
+      "buffer": {
+        "capacity": 0,
+        "unit": "items"
+      }
+    },
+    {
+      "id": "response-out",
+      "from": {
+        "operation": "respond",
+        "port": "result"
+      },
+      "to": {
+        "operation": "$pipeline",
+        "port": "response"
+      },
+      "delivery": "once-per-selected-outcome within one request; no automatic retries",
+      "ordering": "causal within a request; no ordering across requests",
+      "ownership": "immutable value transferred to receiver",
+      "buffer": {
+        "capacity": 0,
+        "unit": "items"
+      }
+    }
+  ],
+  "requirements": {
+    "functional": [
+      "Create one durable user for a valid request and return HTTP 201.",
+      "Return explicit JSON error outcomes without exposing internal storage errors.",
+      "Email uniqueness is defined by the normalized-email policy and holds across all concurrent requests."
+    ],
+    "performance": {
+      "throughput": {
+        "value": 1000,
+        "unit": "requests/s",
+        "status": "known",
+        "description": "Target at steady state, 100 concurrent clients, 1 KiB typical body, same-email conflicts <=1%."
+      },
+      "latency_p99": {
+        "value": 100,
+        "unit": "ms",
+        "status": "known",
+        "description": "End-to-end p99 target at the declared throughput, measured after warmup over 10 minutes."
+      }
+    }
+  },
+  "invariants": [
+    "At most one durable user per normalized email.",
+    "Each request follows exactly one terminal response outcome; error ports are mutually exclusive with success ports.",
+    "No persistence occurs for malformed or invalid input.",
+    "HTTP 201 implies successful durable commit. A response transport failure does not undo a committed user."
+  ],
+  "assumptions": [
+    "Persistent storage provides transactions and a unique index or equivalent atomic constraint.",
+    "POST is not idempotent: retrying after an ambiguous response may return 409.",
+    "Each request executes independently; shared persistent state is the concurrency boundary.",
+    "Connection descriptions are behavioral contracts; they do not assert distributed exactly-once delivery.",
+    "The decoder performance example uses a synthetic k = 0.001 ms/byte and n = 1024 bytes, yielding 1.024 ms. This demonstrates model execution, not measured performance or satisfaction of pipeline requirements."
+  ],
+  "questions": [
+    "Which storage engine and durability level are required?",
+    "Which hardware and decoder implementation should be calibrated for k?",
+    "What overload admission and queue capacity should be selected to satisfy the latency target?",
+    "Should an explicit idempotency-key contract be added for retries?"
+  ]
+}
