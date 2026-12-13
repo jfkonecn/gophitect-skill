@@ -1,9 +1,9 @@
 ---
-name: design-data-flow
+name: data-transport-phenomena
 description: Plan or revise software data flows using DTP specifications, validate contracts, evaluate performance models, and export a review diagram and implementation prompt. Use for engineering planning; implementation is a separate stage.
 ---
 
-# Design data flow
+# Data Transport Phenomena
 
 Use `dtp` from PATH or the local `./dtp` build and [schema](../../schema/pipeline.schema.json). Read the [application documentation](../../README.md) when choosing quantity statuses, transport semantics, model parameters, or CLI options.
 

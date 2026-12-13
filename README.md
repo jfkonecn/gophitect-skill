@@ -18,8 +18,8 @@ Run without sudo. The shared `dtp` executable goes in `~/.local/bin`. Add the PA
 
 | Agent | Personal skill directory | Invocation |
 | --- | --- | --- |
-| Codex | `~/.agents/skills/design-data-flow/` | `$design-data-flow` |
-| [Claude Code](https://code.claude.com/docs/en/skills) | `~/.claude/skills/design-data-flow/` | `/design-data-flow` |
+| Codex | `~/.agents/skills/data-transport-phenomena/` | `$data-transport-phenomena` |
+| [Claude Code](https://code.claude.com/docs/en/skills) | `~/.claude/skills/data-transport-phenomena/` | `/data-transport-phenomena` |
 
 Each directory includes the same skill, schema, documentation and example. Run `make install` again after pulling changes to update both copies. For one agent only, use `make install-claude` or `make install-codex`. Each includes the CLI. If `dtp` is already on PATH, use `make install-skill` for both skills or `make install-claude-skill` or `make install-codex-skill` for one. Use `make install-cli` for just the binary.
 
@@ -213,7 +213,7 @@ Tests cover JSON round-tripping and precision, extension preservation, schema an
 
 ## Agent integration and next steps
 
-[`skills/design-data-flow/SKILL.md`](skills/design-data-flow/SKILL.md) is installed by `make install`. It produces planning artifacts and an implementation prompt.
+[`skills/data-transport-phenomena/SKILL.md`](skills/data-transport-phenomena/SKILL.md) is installed by `make install`. It produces planning artifacts and an implementation prompt.
 
 Current limitations are intentional: JSON-based property editing; simple deterministic graph layout; nominal type compatibility; descriptive transport semantics; no formal branch/concurrency verification; no pipeline critical-path, queueing or throughput calculation; no measured coefficient library; no recursive model composition; Linux-only bounded Lua execution. The CreateUser example also leaves storage selection, hardware calibration, overload policy and idempotency open.
 
