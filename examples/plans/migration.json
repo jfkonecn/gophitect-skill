@@ -1,0 +1,145 @@
+{
+  "connections": [
+    {
+      "delivery": "Pass the verified state once on success.",
+      "from": {
+        "operation": "$pipeline",
+        "port": "state"
+      },
+      "id": "start",
+      "ordering": "Start only after the previous step passes.",
+      "ownership": "The next operation owns the handoff.",
+      "to": {
+        "operation": "prepare",
+        "port": "state"
+      }
+    },
+    {
+      "delivery": "Pass the verified state once on success.",
+      "from": {
+        "operation": "prepare",
+        "port": "state"
+      },
+      "id": "after-prepare",
+      "ordering": "Start only after the previous step passes.",
+      "ownership": "The next operation owns the handoff.",
+      "to": {
+        "operation": "migrate",
+        "port": "state"
+      }
+    },
+    {
+      "delivery": "Pass the verified state once on success.",
+      "from": {
+        "operation": "migrate",
+        "port": "state"
+      },
+      "id": "after-migrate",
+      "ordering": "Start only after the previous step passes.",
+      "ownership": "The next operation owns the handoff.",
+      "to": {
+        "operation": "verify",
+        "port": "state"
+      }
+    },
+    {
+      "delivery": "Pass the verified state once on success.",
+      "from": {
+        "operation": "verify",
+        "port": "state"
+      },
+      "id": "after-verify",
+      "ordering": "Start only after the previous step passes.",
+      "ownership": "The next operation owns the handoff.",
+      "to": {
+        "operation": "$pipeline",
+        "port": "state"
+      }
+    }
+  ],
+  "description": "Replace a full scan with an indexed lookup while preserving the result for every request.",
+  "from_plan": "current.json",
+  "id": "migration",
+  "inputs": [
+    {
+      "id": "state",
+      "type": "object"
+    }
+  ],
+  "kind": "migration",
+  "name": "Move lookup traffic to the index",
+  "operations": [
+    {
+      "description": "Record baseline results and prepare a fallback.",
+      "id": "prepare",
+      "inputs": [
+        {
+          "id": "state",
+          "type": "object"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "state",
+          "type": "object"
+        }
+      ],
+      "preconditions": "The scan is healthy and a reversible read switch is available.",
+      "rollback": "Stop here. Leave all reads on the scan.",
+      "type": "Migration",
+      "verification": "Confirm the recorded sample includes hits, misses and concurrent updates.",
+      "implementation_details": "Record baseline results and prepare a fallback."
+    },
+    {
+      "description": "Build the index and shadow reads.",
+      "id": "migrate",
+      "inputs": [
+        {
+          "id": "state",
+          "type": "object"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "state",
+          "type": "object"
+        }
+      ],
+      "preconditions": "The baseline and fallback have been verified.",
+      "rollback": "Disable shadow reads and leave the scan active.",
+      "type": "Migration",
+      "verification": "Compare indexed results to the scan at the same snapshot. Stop on any mismatch.",
+      "implementation_details": "Build the index and shadow reads."
+    },
+    {
+      "description": "Switch reads and verify the result.",
+      "id": "verify",
+      "inputs": [
+        {
+          "id": "state",
+          "type": "object"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "state",
+          "type": "object"
+        }
+      ],
+      "preconditions": "Shadow results agree and index maintenance is active.",
+      "rollback": "Send reads back to the scan and investigate mismatches before retrying.",
+      "type": "Migration",
+      "verification": "Check sampled results and error rates after cutover before declaring success.",
+      "implementation_details": "Switch reads and verify the result."
+    }
+  ],
+  "outputs": [
+    {
+      "id": "state",
+      "type": "object"
+    }
+  ],
+  "questions": [],
+  "to_plan": "target.json",
+  "version": "0.1"
+}

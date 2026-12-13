@@ -1,0 +1,67 @@
+{
+  "version": "0.1",
+  "id": "current",
+  "name": "Current lookup",
+  "description": "Return the user ID for a normalized email, or an empty string on a miss.",
+  "inputs": [
+    {
+      "id": "email",
+      "type": "string"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "result",
+      "type": "string"
+    }
+  ],
+  "operations": [
+    {
+      "id": "scan",
+      "type": "Read",
+      "description": "Look up the email using a table scan.",
+      "inputs": [
+        {
+          "id": "email",
+          "type": "string"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "result",
+          "type": "string"
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "input",
+      "from": {
+        "operation": "$pipeline",
+        "port": "email"
+      },
+      "to": {
+        "operation": "scan",
+        "port": "email"
+      },
+      "delivery": "Once per lookup",
+      "ordering": "In request order",
+      "ownership": "Immutable value"
+    },
+    {
+      "id": "output",
+      "from": {
+        "operation": "scan",
+        "port": "result"
+      },
+      "to": {
+        "operation": "$pipeline",
+        "port": "result"
+      },
+      "delivery": "Once per lookup",
+      "ordering": "In request order",
+      "ownership": "Immutable value"
+    }
+  ]
+}
