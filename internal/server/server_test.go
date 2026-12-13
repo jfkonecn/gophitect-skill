@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"github.com/jfkonecn/gophitect-skill/internal/model"
+	"github.com/jfkonecn/gophitect-skill/internal/render"
 	"github.com/jfkonecn/gophitect-skill/internal/spec"
 	"net/http"
 	"net/http/httptest"
@@ -135,5 +136,60 @@ func TestAnalyzeAndPredict(t *testing.T) {
 	w = call(s, "POST", "/api/predict", map[string]any{"model": "unregistered"}, true)
 	if w.Code != 400 {
 		t.Fatal("unknown model accepted")
+	}
+}
+
+func TestDirectoryPlanIsolation(t *testing.T) {
+	dir := t.TempDir()
+	registry, err := model.Discover("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const host = "127.0.0.1:8080"
+	if _, err = Directory(dir, registry, host); err == nil {
+		t.Fatal("accepted empty folder")
+	}
+	for _, name := range []string{"a.json", "b.json"} {
+		if err = spec.Save(filepath.Join(dir, name), spec.New("Same")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = spec.Save(filepath.Join(dir, "migration.json"), spec.NewMigration("Migrate", "a.json", "b.json")); err != nil {
+		t.Fatal(err)
+	}
+	h, err := Directory(dir, registry, host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := func(method, path, token string, body any) *httptest.ResponseRecorder {
+		b, _ := json.Marshal(body)
+		req := httptest.NewRequest(method, "http://"+host+path, bytes.NewReader(b))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-DTP-Token", token)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		return w
+	}
+	get := func(name string) render.State {
+		w := request("GET", "/api/spec?plan="+name, "", nil)
+		var state render.State
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &state) != nil || state.Plan != name || len(state.Plans) != 3 {
+			t.Fatalf("bad plan %s: %s", name, w.Body)
+		}
+		return state
+	}
+	a, b := get("a.json"), get("b.json")
+	if !a.Plans[2].Migration || a.Token == b.Token {
+		t.Fatal("incorrect plan metadata")
+	}
+	a.Spec["name"] = "Changed"
+	data := map[string]any{"spec": a.Spec, "revision": a.Revision}
+	for path, want := range map[string]int{"/api/spec?plan=b.json": 403, "/api/spec": 404, "/api/spec?plan=../a.json": 404, "/api/spec?plan=a.json": 200} {
+		if w := request("POST", path, a.Token, data); w.Code != want {
+			t.Errorf("%s got %d want %d", path, w.Code, want)
+		}
+	}
+	if get("b.json").Spec["name"] != "Same" || get("a.json").Spec["name"] != "Changed" {
+		t.Fatal("save leaked between plans")
 	}
 }

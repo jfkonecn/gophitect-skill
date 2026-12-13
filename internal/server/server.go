@@ -1,4 +1,4 @@
-// Package server serves one local specification with optimistic concurrency and CSRF protection.
+// Package server serves local specifications with optimistic concurrency and CSRF protection.
 package server
 
 import (
@@ -22,6 +22,8 @@ import (
 )
 
 type Server struct {
+	plan        string
+	plans       []render.Plan
 	path        string
 	registry    model.Registry
 	host, token string
@@ -52,7 +54,7 @@ func fail(w http.ResponseWriter, status int, e string) {
 	send(w, status, map[string]string{"error": e})
 }
 func (s *Server) state(ctx context.Context, d spec.Document) render.State {
-	return render.State{Models: s.registry.List(), Spec: d, Analysis: analysis.Run(ctx, d, s.registry), Issues: analysis.Validate(d, true, s.registry), Live: true, Token: s.token, Revision: revision(d)}
+	return render.State{Plan: s.plan, Plans: s.plans, Models: s.registry.List(), Spec: d, Analysis: analysis.Run(ctx, d, s.registry), Issues: analysis.Validate(d, true, s.registry), Live: true, Token: s.token, Revision: revision(d)}
 }
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")

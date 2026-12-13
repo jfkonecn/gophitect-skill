@@ -1,11 +1,15 @@
 ---
 name: data-transport-phenomena
-description: Plan or revise software data flows using DTP specifications, validate contracts, evaluate performance models, and export a review diagram and implementation prompt. Use for engineering planning; implementation is a separate stage.
+description: Plan or revise software data flows and migrations using DTP specifications, validate contracts, evaluate performance models, and export a review diagram and implementation prompt. Use for engineering planning; implementation is a separate stage.
 ---
 
 # Data Transport Phenomena
 
 Use `dtp` from PATH or the local `./dtp` build and [schema](../../schema/pipeline.schema.json). Read the [application documentation](../../README.md) when choosing quantity statuses, transport semantics, model parameters, or CLI options.
+
+For multiple plans, keep one JSON file per plan in a dedicated directory. Use `dtp serve <directory>` to review them together. Validate and export each plan separately.
+
+For a migration, inspect the current and target designs and create a separate plan with `dtp spec init Migrate --migration --from current.json --to target.json -o plans/migration.json`. Replace the starter steps with concrete unit operations. Connect each verified result to the next step. Record `preconditions`, `implementation_details`, `verification` and `rollback` on every operation. Include stop conditions, data reconciliation and recovery for irreversible steps. Check that the sequence reaches the target while preserving required behavior. Keep the migration at the planning stage.
 
 1. Establish external inputs/outputs, functional guarantees, workload and performance targets. Record assumptions and open decisions explicitly. Distinguish a requirement from an estimate.
 2. Identify operations by required behavior. Define stable identifiers, typed input/output ports, constraints, error outcomes and side effects. Select an algorithm only when the requirements justify constraining the implementation.

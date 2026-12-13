@@ -24,12 +24,12 @@ import (
 
 const usage = `DTP — Data Transport Phenomena
 
-  dtp spec init <name> [-o file.json]
+  dtp spec init <name> [-o file.json] [--migration] [--from plan.json] [--to plan.json]
   dtp spec validate <file> [--draft] [--models directory]
   dtp spec analyze <file> [-o report.json] [--models directory]
   dtp spec render <file> [-o pipeline.html | pipeline.mmd] [--models directory]
   dtp spec prompt <file> [-o implementation.md] [--models directory]
-  dtp serve <file> [--port 8080] [--models directory]
+  dtp serve <file-or-directory> [--port 8080] [--models directory]
   dtp model list [--models directory]
   dtp model describe <id[@version]> [--models directory]
   dtp model predict <id[@version]> --params '{"n":{"value":1024,"unit":"byte","status":"known"},"k":{"value":0.001,"unit":"ms/byte","status":"estimated"}}'
@@ -73,6 +73,13 @@ func run(args []string, out io.Writer) error {
 	}
 	fs := flag.NewFlagSet("dtp", flag.ContinueOnError)
 	fs.SetOutput(out)
+	var migration bool
+	var from, to string
+	if group == "spec" && action == "init" {
+		fs.BoolVar(&migration, "migration", false, "initialize a migration plan")
+		fs.StringVar(&from, "from", "", "source plan")
+		fs.StringVar(&to, "to", "", "target plan")
+	}
 	dest := fs.String("o", "", "output file")
 	draft := fs.Bool("draft", false, "warn on incomplete designs")
 	dir := fs.String("models", "", "additional model directory")
@@ -154,21 +161,35 @@ func run(args []string, out io.Writer) error {
 		if _, e := os.Lstat(path); !os.IsNotExist(e) {
 			return fmt.Errorf("destination already exists or cannot be inspected")
 		}
-		if e := spec.Save(path, spec.New(arg)); e != nil {
+		initial := spec.New(arg)
+		if migration || from != "" || to != "" {
+			initial = spec.NewMigration(arg, from, to)
+		}
+		if e := spec.Save(path, initial); e != nil {
 			return e
 		}
 		fmt.Fprintln(out, path)
 		return nil
 	}
-	d, e := spec.Load(arg)
+	info, e := os.Stat(arg)
 	if e != nil {
 		return e
 	}
+	directory := group == "serve" && info.IsDir()
+	var d spec.Document
+	if !directory {
+		d, e = spec.Load(arg)
+		if e != nil {
+			return e
+		}
+	}
 	if group == "serve" {
-		issues := analysis.Validate(d, true, r)
-		if spec.HasErrors(issues) {
-			_ = jsonOut(issues)
-			return fmt.Errorf("fix structural errors before serving")
+		if !directory {
+			issues := analysis.Validate(d, true, r)
+			if spec.HasErrors(issues) {
+				_ = jsonOut(issues)
+				return fmt.Errorf("fix structural errors before serving")
+			}
 		}
 		if *port < 0 || *port > 65535 {
 			return fmt.Errorf("invalid port")
@@ -178,7 +199,12 @@ func run(args []string, out io.Writer) error {
 			return e
 		}
 		defer ln.Close()
-		handler, e := server.New(arg, r, ln.Addr().String())
+		var handler http.Handler
+		if directory {
+			handler, e = server.Directory(arg, r, ln.Addr().String())
+		} else {
+			handler, e = server.New(arg, r, ln.Addr().String())
+		}
 		if e != nil {
 			return e
 		}

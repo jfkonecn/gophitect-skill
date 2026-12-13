@@ -354,6 +354,13 @@ func Validate(d Document, draft bool, modelExists func(string, string) bool) []I
 		o := Map(v)
 		id := Str(o["id"])
 		register(id, "operations."+id)
+		if Str(d["kind"]) == "migration" {
+			for _, field := range []string{"preconditions", "verification", "rollback"} {
+				if strings.TrimSpace(Str(o[field])) == "" {
+					add("warning", "operations."+id+"."+field, "migration step needs "+field)
+				}
+			}
+		}
 		portset(id, "inputs", List(o["inputs"]))
 		portset(id, "outputs", List(o["outputs"]))
 		checkModel(Obj(o, "model"), "operations."+id+".model")

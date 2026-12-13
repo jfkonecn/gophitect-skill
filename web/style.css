@@ -72,3 +72,9 @@ dtp-inspector .test-plan{margin:0 0 14px}
 .test-plan button{margin:10px 5px 0 0}
 .test-plan .test-location{display:grid;grid-template-columns:minmax(0,1fr) 90px;align-items:end;gap:6px}
 .test-location select{margin-bottom:5px}
+#plans:not([hidden]){display:flex;gap:8px;overflow:auto;padding-bottom:12px}
+#plans a{padding:9px 14px;white-space:nowrap;background:white;color:var(--ink);border:1px solid var(--line);border-radius:6px;font-size:14px;text-decoration:none}
+#plans a[aria-current]{background:var(--ink);color:white}
+#plans a:hover{border-color:var(--accent)}
+#migration{color:var(--accent);font-weight:600}
+dtp-inspector .migration-field{height:85px;margin:5px 0 12px;resize:vertical}

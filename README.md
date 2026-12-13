@@ -55,6 +55,22 @@ Use a `.mmd` output path for a static Mermaid flowchart with calculation labels.
 
 Flags follow positional arguments. Run `dtp --help` for the complete command list. `spec init` refuses an existing destination. Other `-o` outputs replace their destination. Validation produces structured errors and warnings; errors return a nonzero exit status. Unknown model inputs are reported explicitly in analysis; `model predict` also returns nonzero for missing inputs or execution errors.
 
+### Multiple plans and migrations
+
+Keep each plan in its own JSON file. Try the bundled example with `dtp serve examples/plans`. The tabs open the current design, migration and target design. To start your own set, run the following from the repository root.
+
+```sh
+mkdir -p plans
+./dtp spec init Current -o plans/current.json
+./dtp spec init Target -o plans/target.json
+./dtp spec init Migrate --migration --from current.json --to target.json -o plans/migration.json
+./dtp serve plans
+```
+
+Use a dedicated directory. The server reads regular JSON files at the top level in filename order and validates each in draft mode. Restart after adding, removing or renaming files. A plan URL such as `/?plan=migration.json` opens that file. Save changes before switching tabs. Each file has its own save token and revision. Single-file serving and exports still work.
+
+Migration plans use `kind: "migration"`. The optional `from_plan` and `to_plan` labels describe the starting and target plans. DTP does not load those files or infer a diff. The starter connects prepare, migrate and verify operations. Use the JSON editor to add or rewire steps. Connections define execution order. Select a node to edit preconditions, implementation details, verification and rollback. Missing checks produce warnings. Export the handoff with `dtp spec prompt plans/migration.json -o migration.md`. DTP only plans the migration.
+
 ### Compare paths
 
 Select **Compare paths** in the diagram to see all simple routes from pipeline inputs to outputs. Choose an outcome sequence to highlight it, or expand the step counts to inspect the exact operations and connections. The CreateUser example has six paths. Edits update the estimates on affected routes as you type.

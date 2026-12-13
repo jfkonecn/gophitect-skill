@@ -50,6 +50,9 @@ interface TestPlan extends Extensible {
 }
 
 export interface Operation extends Extensible {
+  preconditions?: string;
+  verification?: string;
+  rollback?: string;
   id: string;
   type: string;
   description: string;
@@ -89,6 +92,9 @@ export interface Connection extends Extensible {
 }
 
 export interface Pipeline extends Extensible {
+  kind?: 'pipeline' | 'migration';
+  from_plan?: string;
+  to_plan?: string;
   version: string;
   id: string;
   name: string;
@@ -140,6 +146,8 @@ export interface Report {
 }
 
 export interface State {
+  plans?: {file:string; migration:boolean}[];
+  plan?: string;
   models: { output_unit: string; id: string; version: string; description: string; validation_status: string; parameters: Record<string, { unit: string; description: string; minimum?: number; validated_maximum?: number }> }[];
   spec: Pipeline;
   analysis: Report;

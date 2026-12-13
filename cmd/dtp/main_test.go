@@ -61,3 +61,23 @@ func TestRenderFormats(t *testing.T) {
 		}
 	}
 }
+
+func TestMigrationWorkflow(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "move.json")
+	var out bytes.Buffer
+	for _, args := range [][]string{
+		{"spec", "init", "Move users", "--migration", "--from", "before.json", "--to", "after.json", "-o", file},
+		{"spec", "validate", file},
+		{"spec", "prompt", file},
+	} {
+		out.Reset()
+		if err := run(args, &out); err != nil {
+			t.Fatalf("%s: %v %s", args, err, out.String())
+		}
+	}
+	for _, expected := range []string{"Migration sequence", "before.json", "after.json", "after-prepare", "after-migrate", "rollback"} {
+		if !bytes.Contains(out.Bytes(), []byte(expected)) {
+			t.Errorf("missing %q", expected)
+		}
+	}
+}

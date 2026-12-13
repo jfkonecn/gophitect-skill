@@ -13,6 +13,9 @@
     "connections"
   ],
   "properties": {
+    "kind": {"type": "string", "enum": ["pipeline", "migration"]},
+    "from_plan": {"type": "string", "minLength": 1},
+    "to_plan": {"type": "string", "minLength": 1},
     "version": {
       "const": "0.1"
     },
@@ -356,6 +359,9 @@
         "tests": {
           "$ref": "#/$defs/testPlan"
         },
+        "preconditions": {"type": "string"},
+        "verification": {"type": "string"},
+        "rollback": {"type": "string"},
         "implementation_details": {
           "type": "string",
           "description": "Multiline implementation guidance for this step, including proposed SQL, mappings and business rules."

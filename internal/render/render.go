@@ -10,7 +10,14 @@ import (
 	"io"
 )
 
+type Plan struct {
+	File      string `json:"file"`
+	Migration bool   `json:"migration"`
+}
+
 type State struct {
+	Plans    []Plan           `json:"plans,omitempty"`
+	Plan     string           `json:"plan,omitempty"`
 	Models   []model.Metadata `json:"models"`
 	Spec     spec.Document    `json:"spec"`
 	Analysis analysis.Report  `json:"analysis"`

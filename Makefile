@@ -32,8 +32,9 @@ install-cli: build
 install-codex-skill: SKILL_DIR := $(DESTDIR)$(SKILLS_DIR)/data-transport-phenomena
 install-claude-skill: SKILL_DIR := $(DESTDIR)$(CLAUDE_SKILLS_DIR)/data-transport-phenomena
 install-codex-skill install-claude-skill:
-	install -d "$(SKILL_DIR)/schema" "$(SKILL_DIR)/examples"
+	install -d "$(SKILL_DIR)/schema" "$(SKILL_DIR)/examples/plans"
 	install -m 0644 schema/pipeline.schema.json "$(SKILL_DIR)/schema/"
+	install -m 0644 examples/plans/*.json "$(SKILL_DIR)/examples/plans/"
 	install -m 0644 examples/create-user.json "$(SKILL_DIR)/examples/"
 	sed 's|(skills/data-transport-phenomena/SKILL.md)|(SKILL.md)|g' README.md > "$(SKILL_DIR)/README.md"
 	sed 's|(../../schema/|(schema/|g; s|(../../README.md)|(README.md)|g' skills/data-transport-phenomena/SKILL.md > "$(SKILL_DIR)/SKILL.md"

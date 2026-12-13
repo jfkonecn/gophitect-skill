@@ -6,6 +6,8 @@ import type {
 
 // Each selector has a concrete element type, including our native components.
 interface Elements {
+  '#plans': HTMLElement;
+  '#migration': HTMLParagraphElement;
   '#paths': HTMLElement;
   '#all-paths': HTMLButtonElement;
   '#path-rows': HTMLTableSectionElement;
@@ -860,7 +862,23 @@ class Inspector extends HTMLElement {
         else delete item.implementation_details;
       })) logic.value = item.implementation_details ?? '';
     };
-    this.append(label, testEditor(item, commit), calculator(item), el('p', description));
+    this.append(label);
+    if (doc.kind === 'migration' && kind === 'operations') {
+      const step = item as Operation;
+      for (const [field, caption] of [
+        ['preconditions','Preconditions'], ['verification','Verification'], ['rollback','Rollback or recovery'],
+      ] as const) {
+        const wrapper = el('label', caption);
+        const input = el('textarea', undefined, 'migration-field');
+        input.value = step[field] ?? '';
+        input.oninput = () => {
+          if (!commit(() => {step[field] = input.value;})) input.value = step[field] ?? '';
+        };
+        wrapper.append(input);
+        this.append(wrapper);
+      }
+    }
+    this.append(testEditor(item, commit), calculator(item), el('p', description));
     const details = el('details');
     details.append(el('summary', 'Properties · JSON'), area);
     const apply = el('button', 'Apply properties');
@@ -908,6 +926,8 @@ function markDirty(): void {
 }
 
 function draw(): void {
+  $('#migration').hidden = doc.kind !== 'migration';
+  $('#migration').textContent = 'Migration · ' + (doc.from_plan || 'Current state') + ' → ' + (doc.to_plan || 'Target state');
   $('#name').textContent = doc.name;
   $('#description').textContent = doc.description || '';
   $('#external').textContent = pretty({ inputs: doc.inputs, outputs: doc.outputs });
@@ -919,7 +939,7 @@ function draw(): void {
   if (!selected) {
     const kind = doc.operations.some(op => op.model || op.memory_model) ? 'operations' : 'connections';
     const first = doc[kind].find(item => item.model || item.memory_model);
-    if (first) selected = { kind, id: first.id };
+    if (!selected && first) selected = { kind, id: first.id };
   }
   if (selected) $('dtp-inspector').inspect(selected.kind, selected.id);
   else $('dtp-inspector').replaceChildren(el('p', 'Select a node or connection to explore equations.'));
@@ -946,7 +966,9 @@ function draw(): void {
 async function api(
   path: '/api/spec' | '/api/analyze', body: { spec: Pipeline; revision?: string },
 ): Promise<State> {
-  const response = await fetch(path, {
+  const url = new URL(path, location.href);
+  if (boot.plan) url.searchParams.set('plan',boot.plan);
+  const response = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-DTP-Token': boot.token },
     body: JSON.stringify(body),
@@ -1058,6 +1080,8 @@ $('#save').onclick = async () => {
     report = data.analysis;
     doc = data.spec;
     draw();
+    savedJSON = pretty(doc);
+    unsaved = false;
     status('Saved atomically.');
   } catch (error) {
     status(errorMessage(error), true);
@@ -1075,6 +1099,26 @@ $('#analyze').onclick = async () => {
     status(errorMessage(error), true);
   }
 };
+let unsaved = false;
+let savedJSON = pretty(boot.spec);
+if (boot.plans?.length) {
+  const nav = $('#plans');
+  nav.hidden = false;
+  for (const plan of boot.plans) {
+    const link = el('a', (plan.migration ? 'Migration · ' : '') + plan.file);
+    link.href = '?' + new URLSearchParams({plan:plan.file});
+    if (plan.file === boot.plan) link.setAttribute('aria-current','page');
+    nav.append(link);
+  }
+  document.addEventListener('input', event => {
+    if (event.target instanceof Element && event.target.matches('textarea, dtp-inspector input, dtp-inspector select')) unsaved = true;
+  });
+  window.addEventListener('beforeunload', event => {
+    if (!unsaved && $('#editor').value === savedJSON) return;
+    event.preventDefault();
+    event.returnValue = true;
+  });
+}
 $('#reload').onclick = () => location.reload();
 $('#mode').textContent = boot.live ? 'LOCAL / EDITABLE' : 'STANDALONE / SNAPSHOT';
 if (!boot.live) {
