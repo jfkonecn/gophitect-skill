@@ -1,7 +1,7 @@
 import { enumeratePaths, pathStats, type Route, type Estimates } from './paths';
 import { Graph, layout } from './vendor/dagre.js';
 import type {
-  APIError, ModelReference, Connection, ItemKind, Operation, Pipeline, Selection, State,
+  APIError, ModelReference, Connection, ItemKind, Operation, Pipeline, Selection, State, TestCase,
 } from './types';
 
 // Each selector has a concrete element type, including our native components.
@@ -26,6 +26,10 @@ interface Elements {
   '#analyze': HTMLButtonElement;
   '#reload': HTMLButtonElement;
   '#reset-layout': HTMLButtonElement;
+  '#zoom-in': HTMLButtonElement;
+  '#zoom-out': HTMLButtonElement;
+  '#zoom-fit': HTMLButtonElement;
+  '#zoom-level': HTMLButtonElement;
   '#show-estimates': HTMLInputElement;
   '#mode': HTMLDivElement;
   'dtp-diagram': Diagram;
@@ -209,6 +213,27 @@ function compact(value: number | undefined, resource: keyof Estimates): string {
 
 type Point = { x: number; y: number };
 
+function codeRows(item?: Operation | Connection) {
+  return (item?.implementation ?? []).flatMap(location => {
+    const rows = [];
+    for (const kind of ['file', 'class', 'function'] as const) {
+      const ref = location[kind];
+      if (!ref) continue;
+      const name = ref.name + (kind === 'function' ? '()' : '');
+      rows.push({kind, name, status:ref.status});
+    }
+    return rows;
+  });
+}
+
+function codeTitle(item?: Operation | Connection): string {
+  return (item?.implementation ?? []).map(location =>
+    [location.file, location.class, location.function]
+      .filter(ref => ref != null)
+      .map(ref => ref.name + ' (' + ref.status + ')')
+      .concat(location.note ? [location.note] : []).join('\n')).join('\n\n');
+}
+
 class Diagram extends HTMLElement {
   private metrics = new Map<string, { label: SVGTextElement; values: Estimates }>();
 
@@ -225,8 +250,41 @@ class Diagram extends HTMLElement {
   private offsets = new Map<string, Point>();
   private topology = '';
 
+  private zoom = 1;
+
+  private scaleDiagram(svg: SVGSVGElement): void {
+    const width = svg.viewBox.baseVal.width;
+    svg.style.width = this.zoom * 100 + '%';
+    svg.style.minWidth = width * 0.84 * this.zoom + 'px';
+    svg.style.maxWidth = width * 1.25 * this.zoom + 'px';
+    $('#zoom-level').textContent = Math.round(this.zoom * 100) + '%';
+  }
+
+  zoomTo(target: number | 'fit', pointer?: WheelEvent): void {
+    const svg = this.querySelector('svg');
+    if (!svg || this.classList.contains('dragging')) return;
+    const before = svg.getBoundingClientRect();
+    if (!before.width || !before.height) return;
+    const viewport = this.getBoundingClientRect();
+    const x = pointer?.clientX ?? viewport.left + this.clientWidth / 2;
+    const y = pointer?.clientY ?? viewport.top + this.clientHeight / 2;
+    const fit = Math.min(this.clientWidth / before.width, this.clientHeight / before.height) * this.zoom;
+    const next = target === 'fit' ? Math.min(1,fit) : target;
+    this.zoom = Math.min(4, Math.max(Math.min(0.1,fit), next));
+    this.scaleDiagram(svg);
+    // Keep the same point under the cursor, accounting for centered SVG margins.
+    const after = svg.getBoundingClientRect();
+    this.scrollBy(after.left + (x-before.left)*after.width/before.width - x,
+                  after.top + (y-before.top)*after.height/before.height - y);
+  }
+
+  zoomBy(factor: number, pointer?: WheelEvent): void {
+    this.zoomTo(this.zoom * factor, pointer);
+  }
+
   resetLayout(): void {
     this.offsets.clear();
+    this.zoom = 1;
     this.document = doc;
     this.scrollTo(0, 0);
     highlight();
@@ -268,8 +326,17 @@ class Diagram extends HTMLElement {
     const graph = new Graph({ multigraph: true });
     graph.setGraph({ rankdir: 'TB', nodesep: 22, ranksep: 48, marginx: 18, marginy: 18 });
     const ids = new Set(nodes.map(node => node.id));
-    const width = 168, height = 78;
-    for (const node of nodes) graph.setNode('v:' + node.id, { width, height });
+    const operations = new Map(data.operations.map(op => [op.id, op]));
+    const summary = (id: string) => operations.get(id)?.implementation_details?.trim().split(/\r?\n/,1)[0] ?? '';
+    const testCount = (id:string) => operations.get(id)?.tests?.cases.length ?? 0;
+    const rows = new Map(data.operations.map(op => [op.id, codeRows(op)]));
+    for (const node of nodes) {
+      const count = rows.get(node.id)?.length ?? 0;
+      graph.setNode('v:' + node.id, {
+        width: count || testCount(node.id) || summary(node.id) ? 250 : 168,
+        height: (count ? 86 + count * 17 : 78) + (summary(node.id) ? 21 : 0) + (testCount(node.id) ? 20 : 0),
+      });
+    }
     const links = data.connections.flatMap(connection => {
       const from = connection.from.operation === '$pipeline' ? '$in' : connection.from.operation;
       const to = connection.to.operation === '$pipeline' ? '$out' : connection.to.operation;
@@ -280,7 +347,7 @@ class Diagram extends HTMLElement {
       }, connection.id);
       return [{ connection, from, to, label }];
     });
-    const topology = JSON.stringify([Array.from(ids), links.map(l => [l.connection.id, l.from, l.to, l.label, l.connection.to.port])]);
+    const topology = JSON.stringify([Array.from(ids), Array.from(rows.values(), r => r.length), links.map(l => [l.connection.id, l.from, l.to, l.label, l.connection.to.port])]);
     if (this.topology !== topology) this.offsets.clear();
     this.topology = topology;
     const offset = (id: string) => this.offsets.get(id) ?? {x:0, y:0};
@@ -293,8 +360,7 @@ class Diagram extends HTMLElement {
     layout(graph);
     const size = graph.graph();
     svg.setAttribute('viewBox', `0 0 ${size.width} ${size.height}`);
-    svg.style.minWidth = Math.round(size.width * 0.84) + 'px';
-    svg.style.maxWidth = Math.round(size.width * 1.25) + 'px';
+    this.scaleDiagram(svg);
     svg.setAttribute('role', 'group');
     svg.setAttribute('aria-label', 'Pipeline data flow');
     const defs = make('defs', {});
@@ -326,7 +392,7 @@ class Diagram extends HTMLElement {
       const metric = addMetric(connection, 0, 0);
       const hit = make('polyline', { class: 'hit' });
       const caption = make('text', { class: 'edge-label' }, label);
-      group.append(make('title', {}, `${connection.id}: ${connection.from.port} → ${connection.to.port}`), hit, caption, metric);
+      group.append(make('title', {}, `${connection.id}: ${connection.from.port} → ${connection.to.port}\n${connection.implementation_details ?? ''}\n${codeTitle(connection)}`), hit, caption, metric);
       const update = () => {
         const a = offset(from), b = offset(to);
         // Blend endpoint movements along the original Dagre route, including
@@ -341,7 +407,7 @@ class Diagram extends HTMLElement {
           if (!adjacent) return;
           const x = node.x + delta.x, y = node.y + delta.y;
           const dx = adjacent.x - x, dy = adjacent.y - y;
-          const k = Math.max(Math.abs(dx)/(width/2), Math.abs(dy)/(height/2));
+          const k = Math.max(Math.abs(dx)/(node.width/2), Math.abs(dy)/(node.height/2));
           if (k > 0) points[end] = {x:x + dx/k, y:y + dy/k};
         };
         if (a.x !== b.x || a.y !== b.y) {
@@ -369,23 +435,48 @@ class Diagram extends HTMLElement {
       labels.append(group);
     }
     svg.append(labels);
-    const operations = new Map(data.operations.map(op => [op.id, op]));
     for (const node of nodes) {
       const operation = operations.get(node.id);
       const position = graph.node('v:' + node.id);
       if (!position) continue;
+      const {width,height} = position;
+      const left = position.x - width / 2;
+      const top = position.y - height / 2;
+      const title = [node.description, operation?.implementation_details, codeTitle(operation)].filter(Boolean).join('\n\n');
       const group = make('g', {
         class: 'node', 'data-id': node.id, tabindex: 0, role: 'button',
-        'aria-label': `${node.type}: ${node.id}`,
+        'aria-label': `${node.type}: ${node.id} ${title}`,
       });
       group.append(
-        make('rect', { x: position.x - width / 2, y: position.y - height / 2, width, height, rx: 7 }),
-        make('text', { x: position.x, y: position.y - (operation ? 19 : 8), class: 'kind' }, node.type),
-        make('text', { x: position.x, y: position.y + (operation ? 1 : 13) },
+        make('rect', { x: left, y: top, width, height, rx: 7 }),
+        make('text', { x: position.x, y: top + (operation ? 20 : 31), class: 'kind' }, node.type),
+        make('text', { x: position.x, y: top + (operation ? 40 : 52) },
           node.id === '$in' ? 'External inputs' : node.id === '$out' ? 'External outputs' : node.id.length > 19 ? node.id.slice(0, 18) + '…' : node.id),
-        make('title', {}, node.description),
+        make('title', {}, title),
       );
-      if (operation) group.append(addMetric(operation, position.x, position.y + 22));
+      if (operation) group.append(addMetric(operation, position.x, top + 61));
+      for (const [index, row] of (rows.get(node.id) ?? []).entries()) {
+        const y = top + 84 + index * 17;
+        if (row.kind === 'file') {
+          group.append(make('line', {x1:left+10, x2:left+width-10, y1:y-13, y2:y-13, class:'code-divider'}));
+        }
+        const short = row.name.length <= 24 ? row.name : row.kind === 'file' ?
+          '…' + row.name.slice(-23) : row.name.slice(0,21) + '…' + row.name.slice(-2);
+        group.append(
+          make('text', {x:left+12, y, class:'code-name ' + row.kind}, short),
+          make('text', {x:left+width-12, y, class:'code-status ' + row.status}, row.status),
+        );
+      }
+      const tests = testCount(node.id);
+      if (tests) {
+        group.append(make('text',{x:position.x, y:top + height - 10, class:'test-count'},
+          tests + (tests === 1 ? ' planned test' : ' planned tests')));
+      }
+      const firstLine = summary(node.id);
+      if (firstLine) {
+        const text = make('text', {x:position.x, y:top + height - (tests ? 30 : 10), class:'logic'}, firstLine);
+        group.append(text);
+      }
       group.onclick = () => select('operations', node.id);
       group.onkeydown = event => {
         if (event.key === 'Enter' || event.key === ' ') {
@@ -398,6 +489,18 @@ class Diagram extends HTMLElement {
       svg.append(group);
     }
     this.append(svg);
+    svg.querySelectorAll<SVGTextElement>('.logic').forEach(line => {
+      const chars = Array.from(line.textContent ?? '');
+      if (line.getComputedTextLength() <= 226) return;
+      let low = 0, high = chars.length;
+      while (low + 1 < high) {
+        const mid = Math.floor((low + high) / 2);
+        line.textContent = chars.slice(0, mid).join('') + '…';
+        if (line.getComputedTextLength() <= 226) low = mid;
+        else high = mid;
+      }
+      line.textContent = chars.slice(0, low).join('') + '…';
+    });
     paths.load(links.map(link => link.connection), topology);
     this.refreshEstimates();
     let drag: {
@@ -435,6 +538,7 @@ class Diagram extends HTMLElement {
       const matrix = svg.getScreenCTM();
       if (!matrix) return;
       const origin = graph.node('v:' + id);
+      const {width, height} = origin;
       const x = Math.max(width/2 + 3, Math.min(size.width - width/2 - 3,
         origin.x + drag.initial.x + dx / matrix.a));
       const y = Math.max(height/2 + 3, Math.min(size.height - height/2 - 3,
@@ -461,6 +565,19 @@ customElements.define('dtp-diagram', Diagram);
 $('#show-estimates').onchange = () => {
   $('dtp-diagram').classList.toggle('hide-estimates', !$('#show-estimates').checked);
 };
+const diagram = $('dtp-diagram');
+diagram.addEventListener('wheel', event => {
+  if (!event.deltaY || event.shiftKey) return;
+  event.preventDefault();
+  const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 :
+    event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? diagram.clientHeight : 1;
+  const delta = Math.max(-300, Math.min(300, event.deltaY * unit));
+  diagram.zoomBy(Math.exp(-delta * 0.002), event);
+}, { passive: false });
+$('#zoom-in').onclick = () => diagram.zoomBy(1.25);
+$('#zoom-out').onclick = () => diagram.zoomBy(0.8);
+$('#zoom-level').onclick = () => diagram.zoomTo(1);
+$('#zoom-fit').onclick = () => diagram.zoomTo('fit');
 $('#reset-layout').onclick = () => $('dtp-diagram').resetLayout();
 
 let selected: Selection | undefined;
@@ -609,6 +726,91 @@ function calculator(item: Operation | Connection): HTMLElement {
   return panel;
 }
 
+function testEditor(item: Operation | Connection, commit: (change: () => void) => boolean): HTMLElement {
+  const panel = el('details', undefined, 'test-plan');
+  const title = el('summary');
+  const form = el('form');
+  const cases = el('div');
+  const draft = structuredClone(item.tests ?? {cases: []});
+  const field = (parent: HTMLElement, caption: string, value: string, update: (text:string) => void,
+    multiline = true, required = true) => {
+    const label = el('label', caption);
+    const input = multiline ? el('textarea') : el('input');
+    input.value = value;
+    input.required = required;
+    input.oninput = () => update(input.value);
+    label.append(input);
+    parent.append(label);
+  };
+  const count = () => {
+    title.textContent = draft.cases.length ? 'Test plan · ' + draft.cases.length +
+      (draft.cases.length === 1 ? ' case' : ' cases') : 'Test plan · optional';
+  };
+  const addCase = (test: TestCase, open: boolean) => {
+    const block = el('details', undefined, 'test-case');
+    block.open = open;
+    const heading = el('summary', test.name || 'New test case');
+    block.append(heading);
+    field(block, 'Case name', test.name, value => {
+      test.name = value;
+      heading.textContent = value || 'New test case';
+    }, false);
+    for (const kind of ['file','function'] as const) {
+      const ref = test[kind];
+      const row = el('div', undefined, 'test-location');
+      field(row, 'Test ' + kind, ref.name, value => { ref.name = value; }, false);
+      const state = el('select');
+      state.setAttribute('aria-label', 'Test ' + kind + ' status');
+      for (const value of ['new','existing','unknown']) state.add(new Option(value,value));
+      state.value = ref.status;
+      state.onchange = () => { ref.status = state.value as typeof ref.status; };
+      row.append(state);
+      block.append(row);
+    }
+    field(block, 'Case setup (optional)', test.setup ?? '', value => { test.setup = value; }, true, false);
+    field(block, 'Action and inputs', test.action, value => { test.action = value; });
+    field(block, 'Expected result', test.expected, value => { test.expected = value; });
+    const remove = el('button','Remove case');
+    remove.type = 'button';
+    remove.onclick = () => {
+      draft.cases.splice(draft.cases.indexOf(test),1);
+      block.remove();
+      count();
+    };
+    block.append(remove);
+    cases.append(block);
+    count();
+  };
+  count();
+  field(form,'Shared setup and cleanup',draft.setup ?? '', value => { draft.setup = value; },true,false);
+  form.append(cases);
+  for (const test of draft.cases) addCase(test,false);
+  const add = el('button', 'Add case');
+  add.type = 'button';
+  add.onclick = () => {
+    const test: TestCase = {name:'',file:{name:'',status:'new'},function:{name:'',status:'new'},action:'',expected:''};
+    draft.cases.push(test);
+    addCase(test,true);
+    cases.lastElementChild?.querySelector('input')?.focus();
+  };
+  form.addEventListener('invalid', event => {
+    if (event.target instanceof Element) {
+      const block = event.target.closest('details');
+      if (block) block.open = true;
+    }
+  },true);
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (commit(() => {
+      if (draft.cases.length || draft.setup?.trim()) item.tests = structuredClone(draft);
+      else delete item.tests;
+    })) panel.open = false;
+  };
+  form.append(add,el('button','Apply test plan'),el('small','Apply before switching nodes. Remove all cases and clear setup to omit this plan.'));
+  panel.append(title,form);
+  return panel;
+}
+
 class Inspector extends HTMLElement {
   connectedCallback(): void {
     this.append(el('h2', 'Inspector'), el('p',
@@ -634,7 +836,31 @@ class Inspector extends HTMLElement {
     const area = el('textarea');
     area.value = pretty(item);
     area.setAttribute('aria-label', `${id} properties`);
-    this.append(calculator(item), el('p', description));
+    const logic = el('textarea', undefined, 'logic-editor');
+    logic.value = item.implementation_details ?? '';
+    logic.placeholder = 'Summary, business rules, field mappings or parameterized SQL';
+    const label = el('label', 'Implementation details');
+    label.append(logic);
+    const commit = (change: () => void): boolean => {
+      if (area.value !== pretty(item) || $('#editor').value !== pretty(doc)) {
+        status('Apply pending JSON edits first.', true);
+        return false;
+      }
+      change();
+      area.value = pretty(item);
+      $('#editor').value = pretty(doc);
+      status(boot.live ? 'Details updated locally. Validate & save to persist.' : 'Details updated in this preview.');
+      $('dtp-diagram').document = doc;
+      highlight();
+      return true;
+    };
+    logic.oninput = () => {
+      if (!commit(() => {
+        if (logic.value) item.implementation_details = logic.value;
+        else delete item.implementation_details;
+      })) logic.value = item.implementation_details ?? '';
+    };
+    this.append(label, testEditor(item, commit), calculator(item), el('p', description));
     const details = el('details');
     details.append(el('summary', 'Properties · JSON'), area);
     const apply = el('button', 'Apply properties');
@@ -759,6 +985,45 @@ function previewPipeline(value: unknown): Pipeline {
         typeof connection.to.operation !== 'string' || typeof connection.to.port !== 'string' ||
         (connection.description !== undefined && typeof connection.description !== 'string')) {
       throw new Error('Connections require id and explicit from/to operation and port strings');
+    }
+  }
+  for (const item of [...value.operations, ...value.connections]) {
+    if (item.implementation_details !== undefined && typeof item.implementation_details !== 'string') {
+      throw new Error('Implementation details must be text');
+    }
+    const plan: unknown = item.tests;
+    if (plan !== undefined) {
+      if (!isRecord(plan) || !Array.isArray(plan.cases) ||
+          (plan.setup !== undefined && typeof plan.setup !== 'string')) throw new Error('Expected test setup text and a cases array');
+      for (const test of plan.cases) {
+        if (!isRecord(test) || (test.setup !== undefined && typeof test.setup !== 'string') ||
+            ['name','action','expected'].some(k => typeof test[k] !== 'string' || !test[k])) {
+          throw new Error('Each test needs a name, action and expected result');
+        }
+        for (const key of ['file','function']) {
+          const ref = test[key];
+          if (!isRecord(ref) || typeof ref.name !== 'string' || !ref.name ||
+              !['existing','new','unknown'].includes(String(ref.status))) {
+            throw new Error('Each test needs a file and function with names and statuses');
+          }
+        }
+      }
+    }
+    const locations: unknown = item.implementation;
+    if (locations === undefined) continue;
+    if (!Array.isArray(locations)) throw new Error('Implementation must be an array');
+    for (const location of locations) {
+      if (!isRecord(location) || (location.note !== undefined && typeof location.note !== 'string')) {
+        throw new Error('Expected an implementation location with an optional text note');
+      }
+      for (const kind of ['file', 'class', 'function']) {
+        const ref = location[kind];
+        if (kind !== 'file' && ref === undefined) continue;
+        if (!isRecord(ref) || typeof ref.name !== 'string' || !ref.name ||
+            (ref.status !== 'existing' && ref.status !== 'new' && ref.status !== 'unknown')) {
+          throw new Error('Implementation ' + kind + ' requires a name and status (existing, new or unknown)');
+        }
+      }
     }
   }
   if (value.questions !== undefined &&

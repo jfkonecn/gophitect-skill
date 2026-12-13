@@ -81,7 +81,7 @@ func TestMermaidCalculations(t *testing.T) {
 		{Kind: "connections", ID: "request-in", Prediction: &model.Result{Model: "transfer@1", Missing: []string{"rate"}, ValidationStatus: "illustrative", Applicability: "unconfirmed"}},
 	}}
 	got := Mermaid(d, report)
-	for _, want := range []string{"decode (Transform)<br/>first-order@1.0 (illustrative, unconfirmed)<br/>0.001 ms/byte × 1024 byte = 1.024 ms", `request<br/>transfer@1 (illustrative, unconfirmed)<br/>Missing rate"|`} {
+	for _, want := range []string{"2 planned tests", "file internal/users/input.go (new)<br/>function decodeUser (new)", "class Decoder (existing)<br/>function Decode (existing)", "decode (Transform)<br/>first-order@1.0 (illustrative, unconfirmed)<br/>0.001 ms/byte × 1024 byte = 1.024 ms", `request<br/>transfer@1 (illustrative, unconfirmed)<br/>Missing rate"|`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in %s", want, got)
 		}

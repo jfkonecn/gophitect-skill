@@ -207,6 +207,101 @@
       ],
       "additionalProperties": true
     },
+    "codeReference": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "existing",
+            "new",
+            "unknown"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "status"
+      ],
+      "additionalProperties": true
+    },
+    "implementation": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "$ref": "#/$defs/codeReference"
+          },
+          "class": {
+            "$ref": "#/$defs/codeReference"
+          },
+          "function": {
+            "$ref": "#/$defs/codeReference"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "testPlan": {
+      "type": "object",
+      "properties": {
+        "setup": {
+          "type": "string"
+        },
+        "cases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "file": {
+                "$ref": "#/$defs/codeReference"
+              },
+              "function": {
+                "$ref": "#/$defs/codeReference"
+              },
+              "setup": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string",
+                "minLength": 1
+              },
+              "expected": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "name",
+              "file",
+              "function",
+              "action",
+              "expected"
+            ],
+            "additionalProperties": true
+          }
+        }
+      },
+      "required": [
+        "cases"
+      ],
+      "additionalProperties": true
+    },
     "operation": {
       "type": "object",
       "properties": {
@@ -257,6 +352,16 @@
         },
         "algorithm": {
           "type": "string"
+        },
+        "tests": {
+          "$ref": "#/$defs/testPlan"
+        },
+        "implementation_details": {
+          "type": "string",
+          "description": "Multiline implementation guidance for this step, including proposed SQL, mappings and business rules."
+        },
+        "implementation": {
+          "$ref": "#/$defs/implementation"
         },
         "memory_model": {
           "$ref": "#/$defs/model"
@@ -339,6 +444,16 @@
             "unit"
           ],
           "additionalProperties": true
+        },
+        "tests": {
+          "$ref": "#/$defs/testPlan"
+        },
+        "implementation_details": {
+          "type": "string",
+          "description": "Multiline implementation guidance for this step, including proposed SQL, mappings and business rules."
+        },
+        "implementation": {
+          "$ref": "#/$defs/implementation"
         },
         "memory_model": {
           "$ref": "#/$defs/model"

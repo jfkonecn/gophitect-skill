@@ -153,6 +153,68 @@
             "status": "estimated"
           }
         }
+      },
+      "implementation": [
+        {
+          "file": {
+            "name": "internal/users/handler.go",
+            "status": "new"
+          },
+          "class": {
+            "name": "Handler",
+            "status": "new"
+          },
+          "function": {
+            "name": "CreateUser",
+            "status": "new"
+          },
+          "note": "Coordinate the request and enforce the content type."
+        },
+        {
+          "file": {
+            "name": "$GOROOT/src/net/http/request.go",
+            "status": "existing"
+          },
+          "function": {
+            "name": "MaxBytesReader",
+            "status": "existing"
+          },
+          "note": "Limit the request body to 64 KiB."
+        }
+      ],
+      "implementation_details": "Limit the request body to 64 KiB.\nPropagate the two-second deadline through storage. Route unsupported media types to 415 and oversized bodies to 413. Pass the original bytes to decode.",
+      "tests": {
+        "setup": "Use httptest.NewRequest and httptest.NewRecorder with a fresh handler per case. Record calls to the store.",
+        "cases": [
+          {
+            "name": "Oversized request",
+            "file": {
+              "name": "internal/users/handler_test.go",
+              "status": "new"
+            },
+            "function": {
+              "name": "TestCreateUserBodyLimit",
+              "status": "new"
+            },
+            "setup": "Send application/json with a 65,537-byte body.",
+            "action": "Call Handler.CreateUser.",
+            "expected": "Return 413 and make zero store calls."
+          },
+          {
+            "name": "Wrong media type",
+            "file": {
+              "name": "internal/users/handler_test.go",
+              "status": "new"
+            },
+            "function": {
+              "name": "TestCreateUserContentType",
+              "status": "new"
+            },
+            "setup": "Set Content-Type to text/plain and use a small body.",
+            "action": "Call Handler.CreateUser.",
+            "expected": "Return 415 and make zero store calls."
+          }
+        ]
       }
     },
     {
@@ -236,6 +298,68 @@
             "status": "estimated"
           }
         }
+      },
+      "implementation": [
+        {
+          "file": {
+            "name": "internal/users/input.go",
+            "status": "new"
+          },
+          "function": {
+            "name": "decodeUser",
+            "status": "new"
+          },
+          "note": "Check UTF-8, object shape and end of input."
+        },
+        {
+          "file": {
+            "name": "$GOROOT/src/encoding/json/stream.go",
+            "status": "existing"
+          },
+          "class": {
+            "name": "Decoder",
+            "status": "existing"
+          },
+          "function": {
+            "name": "Decode",
+            "status": "existing"
+          },
+          "note": "Reuse the JSON decoder for parsing. Check for a second value separately."
+        }
+      ],
+      "implementation_details": "Decode one UTF-8 JSON object.\nReject duplicate keys, unknown fields, trailing values and invalid UTF-8 with 400. Preserve the types of email and display_name so the validation step can distinguish invalid values from malformed JSON.",
+      "tests": {
+        "setup": "Pass raw UTF-8 bytes to decodeUser. Keep a copy to check that the input stays unchanged.",
+        "cases": [
+          {
+            "name": "Valid object",
+            "file": {
+              "name": "internal/users/input_test.go",
+              "status": "new"
+            },
+            "function": {
+              "name": "TestDecodeUser",
+              "status": "new"
+            },
+            "setup": "Use {\"email\":\"a@example.org\",\"display_name\":\"Ada\"}.",
+            "action": "Decode once.",
+            "expected": "Return both fields unchanged and leave the input bytes intact."
+          },
+          {
+            "name": "Duplicate key",
+            "file": {
+              "name": "internal/users/input_test.go",
+              "status": "new"
+            },
+            "function": {
+              "name": "TestDecodeUserDuplicateKey",
+              "status": "new"
+            },
+            "setup": "Use {\"email\":\"a@example.org\",\"email\":\"b@example.org\",\"display_name\":\"Ada\"}.",
+            "action": "Decode the object.",
+            "expected": "Emit malformed with HTTP 400 and no candidate."
+          }
+        ]
       }
     },
     {
@@ -321,6 +445,53 @@
             "status": "estimated"
           }
         }
+      },
+      "implementation": [
+        {
+          "file": {
+            "name": "internal/users/input.go",
+            "status": "new"
+          },
+          "function": {
+            "name": "validateUser",
+            "status": "new"
+          },
+          "note": "Apply the application email and display name rules."
+        }
+      ],
+      "implementation_details": "Normalize email before lookup or insert.\nRequire strings. Trim outer whitespace, lowercase the entire email, then check length, whitespace, control characters and the single @ separator. Trim display_name and count Unicode code points. Route failures to 422 before any write.",
+      "tests": {
+        "setup": "Call validateUser with a fresh candidate for each case. No storage is required.",
+        "cases": [
+          {
+            "name": "Normalize email",
+            "file": {
+              "name": "internal/users/input_test.go",
+              "status": "new"
+            },
+            "function": {
+              "name": "TestValidateUserNormalization",
+              "status": "new"
+            },
+            "setup": "Set email to \" Ada@Example.ORG \" and display_name to \" Ada \".",
+            "action": "Validate the candidate.",
+            "expected": "Return ada@example.org and Ada on the valid port."
+          },
+          {
+            "name": "Reject blank name",
+            "file": {
+              "name": "internal/users/input_test.go",
+              "status": "new"
+            },
+            "function": {
+              "name": "TestValidateUserBlankName",
+              "status": "new"
+            },
+            "setup": "Use a valid email and a display name containing only spaces.",
+            "action": "Validate the candidate.",
+            "expected": "Emit invalid with HTTP 422 and no record."
+          }
+        ]
       }
     },
     {
@@ -397,7 +568,21 @@
             "status": "estimated"
           }
         }
-      }
+      },
+      "implementation": [
+        {
+          "file": {
+            "name": "internal/users/user.go",
+            "status": "new"
+          },
+          "function": {
+            "name": "newUser",
+            "status": "new"
+          },
+          "note": "Assign the identifier and creation time once."
+        }
+      ],
+      "implementation_details": "Map ValidatedUser to UserRecord.\nid = newly generated UUID\nemail = ValidatedUser.email\ndisplay_name = ValidatedUser.display_name\ncreated_at = current UTC time in RFC3339 format"
     },
     {
       "id": "persist",
@@ -492,6 +677,72 @@
             "status": "estimated"
           }
         }
+      },
+      "implementation": [
+        {
+          "file": {
+            "name": "internal/users/store.go",
+            "status": "new"
+          },
+          "class": {
+            "name": "Store",
+            "status": "new"
+          },
+          "function": {
+            "name": "InsertUser",
+            "status": "new"
+          },
+          "note": "Map unique constraint violations to the conflict outcome."
+        },
+        {
+          "file": {
+            "name": "$GOROOT/src/database/sql/sql.go",
+            "status": "existing"
+          },
+          "class": {
+            "name": "DB",
+            "status": "existing"
+          },
+          "function": {
+            "name": "ExecContext",
+            "status": "existing"
+          },
+          "note": "Execute the insert with request cancellation and a database uniqueness constraint."
+        }
+      ],
+      "implementation_details": "Insert once under a unique constraint.\nProposed PostgreSQL example, pending storage selection. Assume users.email stores the normalized address and has a unique constraint.\n\nINSERT INTO users (id, email, display_name, created_at)\nVALUES ($1, $2, $3, $4)\nON CONFLICT (email) DO NOTHING;\n\nBind $1 through $4 to the corresponding UserRecord fields in column order. One affected row after commit routes to saved. Zero rows routes to duplicate. Route storage failures and uncertain commit outcomes to failed. Never claim rollback on a timeout.",
+      "tests": {
+        "setup": "Use an isolated test database with the normalized-email unique constraint. Apply migrations before the suite. Give each case a distinct email and clean up committed rows after both clients finish.",
+        "cases": [
+          {
+            "name": "Concurrent duplicate",
+            "file": {
+              "name": "internal/users/store_test.go",
+              "status": "new"
+            },
+            "function": {
+              "name": "TestInsertUserConcurrentDuplicate",
+              "status": "new"
+            },
+            "setup": "Prepare two records with different IDs and the same normalized email. Open two independent connections.",
+            "action": "Release both insert calls from a barrier and wait for both results.",
+            "expected": "Observe exactly one saved result and one duplicate. A fresh read finds one committed row."
+          },
+          {
+            "name": "Uncertain commit",
+            "file": {
+              "name": "internal/users/store_test.go",
+              "status": "new"
+            },
+            "function": {
+              "name": "TestInsertUserUnknownCommit",
+              "status": "new"
+            },
+            "setup": "Configure the test adapter to lose the commit acknowledgement after the write.",
+            "action": "Call Store.InsertUser once and capture the outcome.",
+            "expected": "Emit failed with an uncertain outcome. Do not report rollback or retry the insert."
+          }
+        ]
       }
     },
     {
@@ -568,7 +819,21 @@
             "status": "estimated"
           }
         }
-      }
+      },
+      "implementation": [
+        {
+          "file": {
+            "name": "internal/users/response.go",
+            "status": "new"
+          },
+          "function": {
+            "name": "errorResponse",
+            "status": "new"
+          },
+          "note": "Share one error response builder across failure outcomes. Pass the declared status and public message."
+        }
+      ],
+      "implementation_details": "Preserve the original 400, 413 or 415.\nMap RequestError.code to error.code and public_message to error.message. Omit internal_cause."
     },
     {
       "id": "invalid-input",
@@ -645,7 +910,21 @@
             "status": "estimated"
           }
         }
-      }
+      },
+      "implementation": [
+        {
+          "file": {
+            "name": "internal/users/response.go",
+            "status": "new"
+          },
+          "function": {
+            "name": "errorResponse",
+            "status": "new"
+          },
+          "note": "Share one error response builder across failure outcomes. Pass the declared status and public message."
+        }
+      ],
+      "implementation_details": "Return 422 for validation failures.\nUse the shared error builder with the public validation message. Keep submitted values out of the response."
     },
     {
       "id": "conflict",
@@ -722,7 +1001,21 @@
             "status": "estimated"
           }
         }
-      }
+      },
+      "implementation": [
+        {
+          "file": {
+            "name": "internal/users/response.go",
+            "status": "new"
+          },
+          "function": {
+            "name": "errorResponse",
+            "status": "new"
+          },
+          "note": "Share one error response builder across failure outcomes. Pass the declared status and public message."
+        }
+      ],
+      "implementation_details": "Return 409 for a duplicate email.\nMap the duplicate outcome to a public conflict code and message. Omit database constraint names."
     },
     {
       "id": "unavailable",
@@ -799,7 +1092,21 @@
             "status": "estimated"
           }
         }
-      }
+      },
+      "implementation": [
+        {
+          "file": {
+            "name": "internal/users/response.go",
+            "status": "new"
+          },
+          "function": {
+            "name": "errorResponse",
+            "status": "new"
+          },
+          "note": "Share one error response builder across failure outcomes. Pass the declared status and public message."
+        }
+      ],
+      "implementation_details": "Return 503 for storage failures.\nIf commit status is unknown, advise lookup before retry. Keep the internal cause private."
     },
     {
       "id": "created",
@@ -876,7 +1183,21 @@
             "status": "estimated"
           }
         }
-      }
+      },
+      "implementation": [
+        {
+          "file": {
+            "name": "internal/users/response.go",
+            "status": "new"
+          },
+          "function": {
+            "name": "createdResponse",
+            "status": "new"
+          },
+          "note": "Set Location and expose only public fields."
+        }
+      ],
+      "implementation_details": "Return 201 only after commit.\nMap id, email, display_name and created_at to the public JSON body. Set Location to /users/{id} using the committed identifier."
     },
     {
       "id": "respond",
@@ -957,7 +1278,25 @@
             "status": "estimated"
           }
         }
-      }
+      },
+      "implementation": [
+        {
+          "file": {
+            "name": "internal/users/handler.go",
+            "status": "new"
+          },
+          "class": {
+            "name": "Handler",
+            "status": "new"
+          },
+          "function": {
+            "name": "CreateUser",
+            "status": "new"
+          },
+          "note": "Write the selected response once at the request boundary."
+        }
+      ],
+      "implementation_details": "Write one selected response.\nCopy headers before writing the status, then encode the JSON body. Stop on disconnect or partial delivery without retrying the write or reversing a committed insert."
     }
   ],
   "connections": [
@@ -2221,7 +2560,8 @@
     "Each request executes independently; shared persistent state is the concurrency boundary.",
     "Connection descriptions are behavioral contracts; they do not assert distributed exactly-once delivery.",
     "Every model input is illustrative. Each stage assumes a 3 GHz effective clock. Sizes describe a typical 1 KiB body, with headers, decoded fields, records and responses estimated separately. Shared payloads count toward each active working set. Do not sum these estimates for peak memory.",
-    "Connections represent in-process handoffs. Receive and respond include network waits, persist includes storage wait, and response-out uses the larger success payload. Branches are alternatives."
+    "Connections represent in-process handoffs. Receive and respond include network waits, persist includes storage wait, and response-out uses the larger success payload. Branches are alternatives.",
+    "The implementation map illustrates a proposed Go service. New files and functions are suggestions for a fresh project. Existing references point to Go standard library definitions. Check the target repository for reusable implementations before adding code."
   ],
   "questions": [
     "Which storage engine and durability level are required?",

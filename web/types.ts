@@ -23,6 +23,32 @@ export interface ModelReference extends Extensible {
   parameters: Record<string, Quantity>;
 }
 
+interface CodeReference extends Extensible {
+  name: string;
+  status: 'existing' | 'new' | 'unknown';
+}
+
+interface Implementation extends Extensible {
+  file: CodeReference;
+  class?: CodeReference;
+  function?: CodeReference;
+  note?: string;
+}
+
+export interface TestCase extends Extensible {
+  name: string;
+  file: CodeReference;
+  function: CodeReference;
+  setup?: string;
+  action: string;
+  expected: string;
+}
+
+interface TestPlan extends Extensible {
+  setup?: string;
+  cases: TestCase[];
+}
+
 export interface Operation extends Extensible {
   id: string;
   type: string;
@@ -33,6 +59,9 @@ export interface Operation extends Extensible {
   errors?: string[];
   side_effects?: string[];
   algorithm?: string;
+  tests?: TestPlan;
+  implementation_details?: string;
+  implementation?: Implementation[];
   model?: ModelReference;
   memory_model?: ModelReference;
 }
@@ -52,6 +81,9 @@ export interface Connection extends Extensible {
   ordering?: string;
   ownership?: string;
   buffer?: { capacity: number | null; unit: string };
+  tests?: TestPlan;
+  implementation_details?: string;
+  implementation?: Implementation[];
   model?: ModelReference;
   memory_model?: ModelReference;
 }

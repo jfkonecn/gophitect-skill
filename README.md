@@ -104,6 +104,30 @@ Map each operation to its code locations in `implementation`. Connections can al
 
 Each location requires a file. Use repository-relative paths for project files. Omit `class` for free functions and use it for receiver types in Go. Omit `function` for a file or class reference. Each status applies to its own definition. Use `existing` for a verified definition, `new` for a proposed addition and `unknown` when the source needs checking. Validation checks the reference structure. The planning skill and generated prompt direct the agent to verify symbols in the target repository and reuse compatible functions by default.
 
+### Optional test plans
+
+Select an operation or connection, expand **Test plan**, and choose **Add case**. Enter shared fixtures, dependencies, isolation and cleanup once. Each case has its own file and function references, optional setup, action and expected result. Reuse existing functions and fixtures when compatible. Choose **Apply test plan** before switching nodes, then **Validate & save** in live mode.
+
+```json
+{
+  "tests": {
+    "setup": "Use a clean fixture for each case.",
+    "cases": [
+      {
+        "name": "Duplicate email",
+        "file": {"name": "internal/users/store_test.go", "status": "existing"},
+        "function": {"name": "TestDuplicateEmail", "status": "new"},
+        "setup": "Insert one user.",
+        "action": "Insert a second ID with the same normalized email.",
+        "expected": "Return duplicate and retain exactly one row."
+      }
+    ]
+  }
+}
+```
+
+Omit `tests` when no test plan is needed. Node counts describe planned cases. DTP exports a section per case in the implementation prompt and does not run the proposed tests.
+
 ## Mathematical models
 
 Each operation and connection accepts two optional references. The example uses `model` for time (`time-linear@1.0`) and `memory_model` for memory (`memory-linear@1.0`). Analysis returns the corresponding `prediction` and `memory` independently. Older `clock-memory@1.0` references still run and split into two linear models when you apply edits in the inspector.

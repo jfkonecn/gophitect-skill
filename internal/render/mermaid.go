@@ -51,7 +51,7 @@ func Mermaid(d spec.Document, report analysis.Report) string {
 			case "outputs":
 				label = "Output: " + label
 			}
-			fmt.Fprintf(&b, "    %s[\"%s\"]\n", node, mermaidLabel(label)+annotations[group+"/"+id])
+			fmt.Fprintf(&b, "    %s[\"%s\"]\n", node, mermaidLabel(label)+annotations[group+"/"+id]+implementationLabels(item))
 		}
 	}
 	endpoint := func(ep map[string]any, group string) string {
@@ -75,4 +75,29 @@ func Mermaid(d spec.Document, report analysis.Report) string {
 
 func mermaidLabel(s string) string {
 	return strings.NewReplacer("#", "#35;", "\"", "#34;", "<", "#60;", ">", "#62;", "&", "#38;", "|", "#124;", "%", "#37;", "`", "#96;", "\n", " ", "\r", " ").Replace(s)
+}
+
+func implementationLabels(item map[string]any) string {
+	var b strings.Builder
+	for _, raw := range spec.List(item["implementation"]) {
+		location := spec.Map(raw)
+		for _, kind := range []string{"file", "class", "function"} {
+			if ref := spec.Obj(location, kind); ref != nil {
+				b.WriteString("<br/>")
+				b.WriteString(mermaidLabel(kind + " " + spec.Str(ref["name"]) + " (" + spec.Str(ref["status"]) + ")"))
+			}
+		}
+	}
+	if details := strings.TrimSpace(spec.Str(item["implementation_details"])); details != "" {
+		first, _, _ := strings.Cut(details, "\n")
+		b.WriteString("<br/>" + mermaidLabel(first))
+	}
+	if n := len(spec.List(spec.Obj(item, "tests")["cases"])); n > 0 {
+		label := "planned tests"
+		if n == 1 {
+			label = "planned test"
+		}
+		fmt.Fprintf(&b, "<br/>%d %s", n, label)
+	}
+	return b.String()
 }

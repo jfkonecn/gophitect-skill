@@ -28,7 +28,11 @@ dtp-inspector details{padding:12px;margin-top:10px;font-size:13px}
 .calculator p{font-size:13px;margin:6px 0 12px}
 .calculator output{font-size:18px;margin-top:10px}
 dtp-diagram{position:sticky;top:12px}
-#reset-layout{float:right;padding:6px 10px;margin:0 0 8px 10px}
+.view-controls{display:flex;float:right;gap:4px;margin:0 0 8px 10px;flex-wrap:wrap}
+.view-controls button{padding:6px 9px}
+#zoom-level{min-width:58px;font-variant-numeric:tabular-nums}
+dtp-diagram{height:680px;overflow-anchor:none;scrollbar-gutter:stable}
+@media(max-width:650px){.view-controls{float:none;margin-left:0}}
 dtp-diagram{clear:both;cursor:grab;touch-action:none;user-select:none;overscroll-behavior:contain}
 dtp-diagram .node{cursor:grab}
 dtp-diagram.dragging,dtp-diagram.dragging *{cursor:grabbing}
@@ -51,3 +55,20 @@ dtp-diagram.dragging,dtp-diagram.dragging *{cursor:grabbing}
 #paths summary{font-weight:400}
 .off-path{opacity:.16}
 .diagram-panel h2 a{font-size:12px;margin-left:12px;color:var(--accent)}
+.node .code-name{font:11px ui-monospace,monospace;text-anchor:start}
+.node .code-name.file{fill:#505171}
+.node .code-name.class{font-weight:700}
+.node .code-status{font:600 11px system-ui;text-anchor:end;fill:#845715}
+.node .code-status.existing{fill:#116758}
+.node .code-status.new{fill:#594296}
+.code-divider{stroke:#9593b4;stroke-opacity:.45}
+.node .logic{font:11px system-ui;fill:#384760}
+dtp-inspector .logic-editor{height:135px;resize:vertical;margin:6px 0 16px}
+.node .test-count{font:600 11px system-ui;fill:#594296}
+dtp-inspector .test-plan{margin:0 0 14px}
+.test-plan label,.test-plan small{display:block;margin:12px 0 5px;color:#415e60}
+.test-plan textarea,.test-plan input,.test-plan select{display:block;padding:7px;width:100%;border:1px solid #adc1bc;border-radius:4px;margin:5px 0 0;background:white;color:var(--ink)}
+.test-plan textarea{height:85px;resize:vertical}
+.test-plan button{margin:10px 5px 0 0}
+.test-plan .test-location{display:grid;grid-template-columns:minmax(0,1fr) 90px;align-items:end;gap:6px}
+.test-location select{margin-bottom:5px}

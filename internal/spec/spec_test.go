@@ -128,3 +128,91 @@ func TestSave(t *testing.T) {
 		t.Fatal("replaced symlink")
 	}
 }
+
+func TestImplementationReferences(t *testing.T) {
+	d := example(t)
+	for _, op := range List(d["operations"]) {
+		if len(List(Map(op)["implementation"])) == 0 {
+			t.Fatal("example operation lacks an implementation location")
+		}
+	}
+	for _, kind := range []string{"operations", "connections"} {
+		item := Map(List(d[kind])[0])
+		delete(item, "implementation")
+		if HasErrors(Validate(d, false, nil)) {
+			t.Fatal("legacy plan rejected")
+		}
+		location := map[string]any{
+			"file":     map[string]any{"name": "store.go", "status": "existing"},
+			"class":    map[string]any{"name": "Store", "status": "unknown"},
+			"function": map[string]any{"name": "Insert", "status": "new"},
+		}
+		item["implementation"] = []any{location}
+		if issues := Validate(d, false, nil); HasErrors(issues) {
+			t.Fatal(issues)
+		}
+		for _, field := range []string{"file", "class", "function"} {
+			ref := Obj(location, field)
+			old := ref["status"]
+			ref["status"] = "maybe"
+			if !HasErrors(Validate(d, true, nil)) {
+				t.Fatalf("%s accepted invalid %s status", kind, field)
+			}
+			ref["status"] = old
+		}
+		delete(location, "file")
+		if !HasErrors(Validate(d, true, nil)) {
+			t.Fatal("accepted missing file")
+		}
+		delete(item, "implementation")
+	}
+}
+
+func TestImplementationDetails(t *testing.T) {
+	d := example(t)
+	for _, kind := range []string{"operations", "connections"} {
+		item := Map(List(d[kind])[0])
+		item["implementation_details"] = "Map email to users.email.\nSELECT id FROM users WHERE email = $1"
+		if issues := Validate(d, false, nil); HasErrors(issues) {
+			t.Fatal(issues)
+		}
+		item["implementation_details"] = 123
+		if !HasErrors(Validate(d, true, nil)) {
+			t.Fatal("accepted non-text implementation details")
+		}
+		delete(item, "implementation_details")
+	}
+}
+
+func TestOptionalTestPlans(t *testing.T) {
+	for _, kind := range []string{"operations", "connections"} {
+		d := example(t)
+		item := Map(List(d[kind])[0])
+		delete(item, "tests")
+		if issues := Validate(d, false, nil); HasErrors(issues) {
+			t.Fatal(issues)
+		}
+		c := map[string]any{
+			"name": "case", "action": "invoke", "expected": "success",
+			"file":     map[string]any{"name": "case_test.go", "status": "existing"},
+			"function": map[string]any{"name": "TestCase", "status": "new"},
+		}
+		plan := map[string]any{"cases": []any{c}}
+		item["tests"] = plan
+		if issues := Validate(d, false, nil); HasErrors(issues) {
+			t.Fatal(issues)
+		}
+		for _, field := range []string{"name", "file", "function", "action", "expected"} {
+			saved := c[field]
+			delete(c, field)
+			if !HasErrors(Validate(d, true, nil)) {
+				t.Fatalf("accepted missing test %s", field)
+			}
+			c[field] = saved
+		}
+		plan["setup"] = false
+		if !HasErrors(Validate(d, true, nil)) {
+			t.Fatal("accepted invalid setup")
+		}
+	}
+}
