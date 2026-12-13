@@ -4,6 +4,20 @@ DTP is a local software engineering planning tool. Specify data contracts, opera
 
 The architecture follows the separation in [Data Transport Phenomena](https://blog-konecny.xyz/blog/2025/data-transport-phenomena/) and [Taming Coding Agents Using Chemical Engineering Principles](https://blog-konecny.xyz/blog/2026/taming-coding-agents-using-chemical-engineering-principles/): operation contracts define behavior, transport has its own semantics, and model coefficients depend on operating conditions. Local estimates are never treated as proof of system performance.
 
+## Install the CLI and skill
+
+From a fresh clone, run these commands with Make and Go 1.27 or newer installed.
+
+```sh
+make install
+export PATH="$HOME/.local/bin:$PATH"
+dtp --help
+```
+
+This builds `dtp` and installs it in `~/.local/bin`. The `design-data-flow` skill, schema, documentation and example go in `~/.agents/skills/design-data-flow`. Run without sudo. Add the PATH export to your shell profile if needed, then start a new Codex session to use `$design-data-flow`.
+
+Run `make install` again after pulling changes to update the installed copies. Use `make install-skill` if you already have `dtp` on PATH, or `make install-cli` for just the binary. Override locations with `BINDIR` and `SKILLS_DIR`, for example `make install SKILLS_DIR="$HOME/.codex/skills"`. The installed files can be used independently of the clone.
+
 ## Run
 
 Requires Go 1.27 or newer. Linux amd64 is the verified platform for bounded Lua execution. No Node.js, database, or CGO is needed. CSS and TypeScript are built with esbuild’s Go API. Type checks use a development-only Node.js tool.
@@ -192,7 +206,7 @@ Tests cover JSON round-tripping and precision, extension preservation, schema an
 
 ## Agent integration and next steps
 
-[`skills/design-data-flow/SKILL.md`](skills/design-data-flow/SKILL.md) is a proposed draft, not installed automatically. It plans and produces artifacts; implementation is a separate stage.
+[`skills/design-data-flow/SKILL.md`](skills/design-data-flow/SKILL.md) is installed by `make install`. It produces planning artifacts and an implementation prompt.
 
 Current limitations are intentional: JSON-based property editing; simple deterministic graph layout; nominal type compatibility; descriptive transport semantics; no formal branch/concurrency verification; no pipeline critical-path, queueing or throughput calculation; no measured coefficient library; no recursive model composition; Linux-only bounded Lua execution. The CreateUser example also leaves storage selection, hardware calibration, overload policy and idempotency open.
 

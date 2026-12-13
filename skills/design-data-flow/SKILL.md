@@ -3,9 +3,9 @@ name: design-data-flow
 description: Plan or revise software data flows using DTP specifications, validate contracts, evaluate performance models, and export a review diagram and implementation prompt. Use for engineering planning; implementation is a separate stage.
 ---
 
-# Design data flow (draft)
+# Design data flow
 
-Use the repository's `dtp` CLI and [schema](../../schema/pipeline.schema.json). Read the [application documentation](../../README.md) when choosing quantity statuses, transport semantics, model parameters, or CLI options. This skill is a proposed repository artifact, not an installed skill.
+Use `dtp` from PATH or the local `./dtp` build and [schema](../../schema/pipeline.schema.json). Read the [application documentation](../../README.md) when choosing quantity statuses, transport semantics, model parameters, or CLI options.
 
 1. Establish external inputs/outputs, functional guarantees, workload and performance targets. Record assumptions and open decisions explicitly. Distinguish a requirement from an estimate.
 2. Identify operations by required behavior. Define stable identifiers, typed input/output ports, constraints, error outcomes and side effects. Select an algorithm only when the requirements justify constraining the implementation.
