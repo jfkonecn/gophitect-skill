@@ -1,3 +1,4 @@
+import { enumeratePaths, pathStats, type Route, type Estimates } from './paths';
 import { Graph, layout } from './vendor/dagre.js';
 import type {
   APIError, ModelReference, Connection, ItemKind, Operation, Pipeline, Selection, State,
@@ -5,6 +6,11 @@ import type {
 
 // Each selector has a concrete element type, including our native components.
 interface Elements {
+  '#paths': HTMLElement;
+  '#all-paths': HTMLButtonElement;
+  '#path-rows': HTMLTableSectionElement;
+  '#path-count': HTMLSpanElement;
+  '#path-cycle': HTMLParagraphElement;
   '#bootstrap': HTMLScriptElement;
   '#status': HTMLSpanElement;
   '#name': HTMLHeadingElement;
@@ -20,6 +26,7 @@ interface Elements {
   '#analyze': HTMLButtonElement;
   '#reload': HTMLButtonElement;
   '#reset-layout': HTMLButtonElement;
+  '#show-estimates': HTMLInputElement;
   '#mode': HTMLDivElement;
   'dtp-diagram': Diagram;
   'dtp-inspector': Inspector;
@@ -66,9 +73,155 @@ function status(message: string, bad = false): void {
   $('#status').className = bad ? 'error' : '';
 }
 
+class PathPanel {
+  private selected?: Route;
+  private rows: Array<{route: Route; button: HTMLButtonElement; cells: HTMLTableCellElement[]}> = [];
+  private estimates = new Map<string, Estimates>();
+  private topology = '';
+  private continuation = el('button', 'Load more paths');
+
+  constructor() {
+    $('#all-paths').onclick = () => this.select();
+    $('#paths').append(this.continuation);
+  }
+
+  load(connections: Connection[], topology: string): void {
+    if (this.topology === topology) {
+      this.highlight();
+      return;
+    }
+    this.topology = topology;
+    this.rows = [];
+    this.select();
+    $('#path-rows').replaceChildren();
+    const status = {cycles:false};
+    const iterator = enumeratePaths(connections, status);
+    const loadBatch = () => {
+      let done = false;
+      for (let i=0; i<100; i++) {
+        const next = iterator.next();
+        if (next.done) { done = true; break; }
+        const route = next.value;
+        if (!route) break;
+        const row = el('tr');
+        const cell = el('td');
+        const button = el('button', (this.rows.length + 1) + ' · ' + route.name);
+        button.setAttribute('aria-pressed','false');
+        button.onclick = () => {
+          this.select(this.selected === route ? undefined : route);
+          if (this.selected) $('dtp-diagram').scrollIntoView({block:'center'});
+        };
+        const detail = el('details');
+        detail.append(el('summary', (route.edges.length-1) + ' operations · ' + route.edges.length + ' transfers'),
+          el('p', route.steps.join(' → ')));
+        cell.append(button,detail);
+        const cells = [el('td'),el('td'),el('td')];
+        row.append(cell,...cells);
+        $('#path-rows').append(row);
+        this.rows.push({route,button,cells});
+      }
+      this.continuation.hidden = done;
+      $('#path-count').textContent = done && !this.rows.length ? 'No complete input-to-output paths' :
+        this.rows.length + (done ? this.rows.length === 1 ? ' path' : ' paths' : ' paths shown · search incomplete');
+      $('#path-cycle').textContent = status.cycles ? 'Loops detected. Paths that revisit an operation are excluded.' : '';
+      this.update(this.estimates);
+    };
+    this.continuation.onclick = loadBatch;
+    loadBatch();
+  }
+
+  update(estimates: Map<string, Estimates>): void {
+    this.estimates = estimates;
+    for (const {route,cells} of this.rows) {
+      const stats = pathStats(route.steps, estimates);
+      const missing = (ids: string[]) => 'Unknown · missing ' + ids.join(', ');
+      const time = stats.missingTime.length ? missing(stats.missingTime) :
+        Number.isFinite(stats.time) ? Number(stats.time.toPrecision(7)) + ' ms' : 'Out of range';
+      const slow = stats.missingTime.length ? 'Unknown' : stats.slowestID + ' · ' + compact(stats.slowest,'time');
+      const memory = stats.missingMemory.length ? missing(stats.missingMemory) :
+        stats.largestID + ' · ' + compact(stats.memory,'memory');
+      cells.forEach((cell,i) => { cell.textContent = [time,slow,memory][i] ?? ''; });
+    }
+  }
+
+  private select(route?: Route): void {
+    this.selected = route;
+    for (const row of this.rows) row.button.setAttribute('aria-pressed',String(row.route === route));
+    $('#all-paths').disabled = !route;
+    this.highlight();
+  }
+
+  private highlight(): void {
+    const ids = new Set(this.selected?.steps);
+    ids.add('$in');
+    ids.add('$out');
+    $('dtp-diagram').querySelectorAll<SVGElement>('[data-id]').forEach(group => {
+      group.classList.toggle('off-path', !!this.selected && !ids.has(group.dataset.id ?? ''));
+    });
+  }
+}
+const paths = new PathPanel();
+
+
+let draftEstimates: {id: string; values: Estimates} | undefined;
+
+function estimate(ref: ModelReference | undefined, resource: keyof Estimates): number | undefined {
+  if (!ref || ref.version !== '1.0') return;
+  const param = (key: string) => ref.parameters?.[key]?.value ?? NaN;
+  const n = param('n');
+  if (ref.id === 'first-order' && resource === 'time') return param('k') * n;
+  const scale = param('scale');
+  const x = n / scale;
+  let work: number;
+  switch (ref.id) {
+    case 'clock-memory':
+    case resource + '-linear': work = n; break;
+    case resource + '-quadratic': work = scale * x ** 2; break;
+    case resource + '-logarithmic': work = scale * (Math.log(1 + x) / Math.log(2)); break;
+    case resource + '-exponential': work = scale * (2 ** x - 1); break;
+    default: return;
+  }
+  if (resource === 'memory') return Math.ceil(param('fixed_bytes') + work * param('memory_factor'));
+  const cycles = param('fixed_cycles') + work * param('cycles_per_byte');
+  return cycles / (param('clock') * 1e6) + param('wait');
+}
+
+function compact(value: number | undefined, resource: keyof Estimates): string {
+  if (value == null || !Number.isFinite(value)) return resource === 'time' ? '— ms' : '— B';
+  let amount = value;
+  let unit = 'ms';
+  if (resource === 'memory') {
+    unit = 'B';
+    for (const next of ['KiB', 'MiB', 'GiB', 'TiB']) {
+      if (amount < 1024) break;
+      amount /= 1024;
+      unit = next;
+    }
+  } else if (value >= 1000) {
+    amount /= 1000;
+    unit = 's';
+  } else if (value > 0 && value < 1) {
+    amount *= value < 0.001 ? 1e6 : 1000;
+    unit = value < 0.001 ? 'ns' : 'µs';
+  }
+  return Number(amount.toPrecision(3)) + ' ' + unit;
+}
+
 type Point = { x: number; y: number };
 
 class Diagram extends HTMLElement {
+  private metrics = new Map<string, { label: SVGTextElement; values: Estimates }>();
+
+  refreshEstimates(): void {
+    const estimates = new Map<string, Estimates>();
+    for (const [id, metric] of this.metrics) {
+      const values = draftEstimates?.id === id ? draftEstimates.values : metric.values;
+      estimates.set(id, values);
+      metric.label.textContent = compact(values.time, 'time') + ' · ' + compact(values.memory, 'memory');
+    }
+    paths.update(estimates);
+  }
+
   private offsets = new Map<string, Point>();
   private topology = '';
 
@@ -93,6 +246,20 @@ class Diagram extends HTMLElement {
       if (text !== undefined) element.textContent = text;
       return element;
     }
+    this.metrics.clear();
+    const entries = new Map(report.entries.map(entry => [entry.id, entry]));
+    const addMetric = (item: Operation | Connection, x: number, y: number) => {
+      const entry = entries.get(item.id);
+      const label = make('text', { class: 'metric', x, y });
+      const time = entry?.prediction;
+      const memory = entry?.memory;
+      this.metrics.set(item.id, {label, values: {
+        time: time ? (time.unit === 'ms' ? time.value ?? undefined : undefined) : estimate(item.model, 'time'),
+        memory: memory ? memory.value ?? undefined : time?.memory_bytes ??
+          estimate(item.memory_model ?? (item.model?.id === 'clock-memory' ? item.model : undefined), 'memory'),
+      }});
+      return label;
+    };
     const nodes = [
       { id: '$in', type: 'INPUT', description: 'External inputs' },
       ...data.operations,
@@ -101,7 +268,7 @@ class Diagram extends HTMLElement {
     const graph = new Graph({ multigraph: true });
     graph.setGraph({ rankdir: 'TB', nodesep: 22, ranksep: 48, marginx: 18, marginy: 18 });
     const ids = new Set(nodes.map(node => node.id));
-    const width = 150, height = 60;
+    const width = 168, height = 78;
     for (const node of nodes) graph.setNode('v:' + node.id, { width, height });
     const links = data.connections.flatMap(connection => {
       const from = connection.from.operation === '$pipeline' ? '$in' : connection.from.operation;
@@ -109,11 +276,11 @@ class Diagram extends HTMLElement {
       if (!ids.has(from) || !ids.has(to)) return [];
       const label = connection.from.port;
       graph.setEdge('v:' + from, 'v:' + to, {
-        width: Math.max(72, label.length * 7 + 16), height: 22, labelpos: 'c',
+        width: Math.max(134, label.length * 7 + 16), height: 38, labelpos: 'c',
       }, connection.id);
       return [{ connection, from, to, label }];
     });
-    const topology = JSON.stringify([Array.from(ids), links.map(l => [l.connection.id, l.from, l.to, l.label])]);
+    const topology = JSON.stringify([Array.from(ids), links.map(l => [l.connection.id, l.from, l.to, l.label, l.connection.to.port])]);
     if (this.topology !== topology) this.offsets.clear();
     this.topology = topology;
     const offset = (id: string) => this.offsets.get(id) ?? {x:0, y:0};
@@ -149,16 +316,17 @@ class Diagram extends HTMLElement {
     for (const { connection, from, to, label } of links) {
       const edge = graph.edge('v:' + from, 'v:' + to, connection.id);
       const path = make('polyline', {
-        class: 'edge', 'marker-end': 'url(#arrow)',
+        class: 'edge', 'data-id': connection.id, 'marker-end': 'url(#arrow)',
       });
       svg.append(path);
       const group = make('g', {
         class: 'link', role: 'button', tabindex: 0, 'data-id': connection.id,
         'aria-label': `Connection ${connection.id}: ${connection.from.port} to ${connection.to.port}`,
       });
+      const metric = addMetric(connection, 0, 0);
       const hit = make('polyline', { class: 'hit' });
       const caption = make('text', { class: 'edge-label' }, label);
-      group.append(make('title', {}, `${connection.id}: ${connection.from.port} → ${connection.to.port}`), hit, caption);
+      group.append(make('title', {}, `${connection.id}: ${connection.from.port} → ${connection.to.port}`), hit, caption, metric);
       const update = () => {
         const a = offset(from), b = offset(to);
         // Blend endpoint movements along the original Dagre route, including
@@ -184,7 +352,9 @@ class Diagram extends HTMLElement {
         path.setAttribute('points', route);
         hit.setAttribute('points', route);
         caption.setAttribute('x', String(edge.x + (a.x + b.x)/2));
-        caption.setAttribute('y', String(edge.y + 4 + (a.y + b.y)/2));
+        caption.setAttribute('y', String(edge.y - 3 + (a.y + b.y)/2));
+        metric.setAttribute('x', String(edge.x + (a.x + b.x)/2));
+        metric.setAttribute('y', String(edge.y + 12 + (a.y + b.y)/2));
       };
       for (const id of new Set([from, to])) incident.get(id)?.push(update);
       update();
@@ -199,7 +369,9 @@ class Diagram extends HTMLElement {
       labels.append(group);
     }
     svg.append(labels);
+    const operations = new Map(data.operations.map(op => [op.id, op]));
     for (const node of nodes) {
+      const operation = operations.get(node.id);
       const position = graph.node('v:' + node.id);
       if (!position) continue;
       const group = make('g', {
@@ -208,11 +380,12 @@ class Diagram extends HTMLElement {
       });
       group.append(
         make('rect', { x: position.x - width / 2, y: position.y - height / 2, width, height, rx: 7 }),
-        make('text', { x: position.x, y: position.y - 8, class: 'kind' }, node.type),
-        make('text', { x: position.x, y: position.y + 13 },
+        make('text', { x: position.x, y: position.y - (operation ? 19 : 8), class: 'kind' }, node.type),
+        make('text', { x: position.x, y: position.y + (operation ? 1 : 13) },
           node.id === '$in' ? 'External inputs' : node.id === '$out' ? 'External outputs' : node.id.length > 19 ? node.id.slice(0, 18) + '…' : node.id),
         make('title', {}, node.description),
       );
+      if (operation) group.append(addMetric(operation, position.x, position.y + 22));
       group.onclick = () => select('operations', node.id);
       group.onkeydown = event => {
         if (event.key === 'Enter' || event.key === ' ') {
@@ -225,6 +398,8 @@ class Diagram extends HTMLElement {
       svg.append(group);
     }
     this.append(svg);
+    paths.load(links.map(link => link.connection), topology);
+    this.refreshEstimates();
     let drag: {
       pointer: number; startX: number; startY: number; left: number; top: number;
       node: SVGGElement | null; initial: Point; moved: boolean;
@@ -283,6 +458,9 @@ class Diagram extends HTMLElement {
   }
 }
 customElements.define('dtp-diagram', Diagram);
+$('#show-estimates').onchange = () => {
+  $('dtp-diagram').classList.toggle('hide-estimates', !$('#show-estimates').checked);
+};
 $('#reset-layout').onclick = () => $('dtp-diagram').resetLayout();
 
 let selected: Selection | undefined;
@@ -302,6 +480,8 @@ const curves = {
 
 function calculator(item: Operation | Connection): HTMLElement {
   const panel = el('section', undefined, 'calculator');
+  const values: Estimates = {};
+  draftEstimates = {id: item.id, values};
   const apply = el('button', boot.live ? 'Apply & recalculate' : 'Apply to preview');
   const reset = el('button', 'Reset inputs');
   const legacy = item.model?.id === 'clock-memory' && item.model.version === '1.0';
@@ -338,6 +518,8 @@ function calculator(item: Operation | Connection): HTMLElement {
       const model = boot.models?.find(m => m.id + '@' + m.version === choice.value);
       if (!model) {
         pending.set(field, undefined);
+        values[resource] = undefined;
+        $('dtp-diagram').refreshEstimates();
         apply.disabled = invalid.size > 0;
         return;
       }
@@ -371,7 +553,7 @@ function calculator(item: Operation | Connection): HTMLElement {
         }));
         const same = initial === choice.value && !legacy;
         pending.set(field, { ...(same ? current : {}), id:model.id, version:model.version, parameters });
-        const param = (key: string) => parameters[key]?.value ?? NaN;
+        values[resource] = undefined;
         let bad = inputs.some(({input}) => !input.validity.valid || input.value === '');
         const outside = inputs.some(({input,meta}) =>
           meta.validated_maximum != null && input.valueAsNumber > meta.validated_maximum);
@@ -379,19 +561,8 @@ function calculator(item: Operation | Connection): HTMLElement {
         if (bad) {
           result.value = 'Enter valid values for all inputs';
         } else if (curve || choice.value === 'first-order@1.0') {
-          const n = param('n');
-          const scale = param('scale');
-          const x = n / scale;
-          let work = n;
-          if (curve === 'quadratic') work = scale * x ** 2;
-          if (curve === 'logarithmic') work = scale * (Math.log(1 + x) / Math.log(2));
-          if (curve === 'exponential') work = scale * (2 ** x - 1);
-          let value: number;
-          if (!curve) value = param('k') * n;
-          else if (resource === 'time') {
-            const cycles = param('fixed_cycles') + work * param('cycles_per_byte');
-            value = cycles / (param('clock') * 1e6) + param('wait');
-          } else value = Math.ceil(param('fixed_bytes') + work * param('memory_factor'));
+          const value = estimate(pending.get(field), resource) ?? NaN;
+          values[resource] = value;
           bad = !Number.isFinite(value);
           result.value = bad ? 'Result out of range' : resource === 'memory' ?
             value + ' bytes' : Number(value.toPrecision(10)) + ' ms';
@@ -399,10 +570,13 @@ function calculator(item: Operation | Connection): HTMLElement {
           const entry = report.entries.find(e => e.id === item.id);
           const prediction = field === 'model' ? entry?.prediction : entry?.memory;
           const unchanged = same && inputs.every(({input,original}) => original?.value === input.valueAsNumber);
+          if (unchanged && prediction?.unit === model.output_unit &&
+              (resource === 'memory' || prediction.unit === 'ms')) values[resource] = prediction.value ?? undefined;
           result.value = unchanged && prediction?.value != null ? prediction.value + ' ' + prediction.unit :
             boot.live ? 'Apply to calculate in Go' : 'Use dtp serve to calculate this model';
           bad = !boot.live && !unchanged;
         }
+        $('dtp-diagram').refreshEstimates();
         if (bad) invalid.add(field);
         else invalid.delete(field);
         apply.disabled = invalid.size > 0;
@@ -443,6 +617,8 @@ class Inspector extends HTMLElement {
 
   inspect(kind: ItemKind, id: string): void {
     this.replaceChildren();
+    draftEstimates = undefined;
+    $('dtp-diagram').refreshEstimates();
     selected = { kind, id };
     highlight();
     const item = doc[kind].find(entry => entry.id === id);

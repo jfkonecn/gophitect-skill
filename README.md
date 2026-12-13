@@ -24,7 +24,7 @@ go test ./...
 
 `-buildvcs=false` supports exported workspaces without intact Git metadata; omit it in a normal clone if VCS stamping is desired.
 
-Open the exact URL printed by `serve` (normally `http://127.0.0.1:8080`). Click a node or connection to inspect it. Drag nodes to reposition them, or drag the background to scroll the diagram. **Reset layout** restores the automatic arrangement. Positions survive recalculation within the page and reset on reload or changes to the graph structure. The full specification editor edits operations, connections, requirements, and model parameters. **Apply** previews locally; **Validate & save** persists; **Recalculate models** evaluates the current editor contents without saving. The server validates in draft mode before saving. Reload discards unsaved edits. A stale file revision produces HTTP 409 so another editor's work is not silently overwritten.
+Open the exact URL printed by `serve` (normally `http://127.0.0.1:8080`). The **Show estimates** checkbox toggles elapsed time and working memory on operations and connections. Units adapt to the magnitude, and a dash means unknown. These are per-invocation estimates. Click a node or connection to inspect it. Editing a bundled equation previews the result directly on the diagram until you apply the change or select another item. Drag nodes to reposition them, or drag the background to scroll the diagram. **Reset layout** restores the automatic arrangement. Positions survive recalculation within the page and reset on reload or changes to the graph structure. The full specification editor edits operations, connections, requirements, and model parameters. **Apply** previews locally; **Validate & save** persists; **Recalculate models** evaluates the current editor contents without saving. The server validates in draft mode before saving. Reload discards unsaved edits. A stale file revision produces HTTP 409 so another editor's work is not silently overwritten.
 
 `dtp spec render` writes standalone HTML by default. Select an operation or connection and choose independent **Clock time** and **Working memory** models. On **decode**, try second-order time and exponential memory. With the default 256-byte reference size, the two previews read 0.04176 ms and 7936 bytes. Change the clock speed to update only time. Each section has its own input size (`n`) and coefficients. Choose **No model** to remove one estimate. **Reset inputs** restores the last applied values. **Apply to preview** updates the local specification and marks changed values as estimates.
 
@@ -33,6 +33,12 @@ For custom Lua models, run `dtp serve` with `--models` and select **Apply & reca
 Use a `.mmd` output path for a static Mermaid flowchart with calculation labels.
 
 Flags follow positional arguments. Run `dtp --help` for the complete command list. `spec init` refuses an existing destination. Other `-o` outputs replace their destination. Validation produces structured errors and warnings; errors return a nonzero exit status. Unknown model inputs are reported explicitly in analysis; `model predict` also returns nonzero for missing inputs or execution errors.
+
+### Compare paths
+
+Select **Compare paths** in the diagram to see all simple routes from pipeline inputs to outputs. Choose an outcome sequence to highlight it, or expand the step counts to inspect the exact operations and connections. The CreateUser example has six paths. Edits update the estimates on affected routes as you type.
+
+Elapsed time adds all steps sequentially, including transfers. The largest single working set is a per-step estimate. Concurrent execution, buffer lifetimes, shared data and join semantics require separate analysis for actual peak memory and latency. Missing values are shown independently for each metric. Routes describe graph connectivity, without testing whether all branch conditions can occur together. Loops are reported and repeated visits are excluded. Use **Load more paths** for large graphs.
 
 ## Frontend development
 

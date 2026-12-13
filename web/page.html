@@ -2,7 +2,14 @@
 <header><div class="brand">DTP <span>DATA TRANSPORT PHENOMENA</span></div><div id="mode"></div></header>
 <main><section class="heading"><p class="eyebrow">ENGINEERING WORKSPACE / SPECIFICATION 0.1</p><h1 id="name">{{.Name}}</h1><p id="description"></p></section>
 <div class="toolbar"><button id="save">Validate & save</button><button id="analyze">Recalculate models</button><button id="reload">Reload file</button><span id="status" role="status" aria-live="polite"></span></div>
-<section class="workspace"><div class="diagram-panel"><button id="reset-layout">Reset layout</button><h2>Data flow <span>CLICK TO INSPECT · DRAG NODES TO MOVE · DRAG CANVAS TO PAN</span></h2><dtp-diagram></dtp-diagram></div><dtp-inspector></dtp-inspector></section>
+<section class="workspace"><div class="diagram-panel"><button id="reset-layout">Reset layout</button><h2>Data flow <a href="#paths">Compare paths ↓</a><span>CLICK TO INSPECT · DRAG NODES TO MOVE · DRAG CANVAS TO PAN</span></h2><label class="metric-toggle"><input id="show-estimates" type="checkbox" checked> Show estimates · elapsed time and working memory per step (— unknown)</label><dtp-diagram></dtp-diagram></div><dtp-inspector></dtp-inspector></section>
+<section id="paths">
+<button id="all-paths">Show all on diagram</button>
+<h2>Path estimates <span id="path-count"></span></h2>
+<p>Choose a route to highlight it on the diagram. Time adds operations and transfers in sequence. Memory shows the largest individual working set. Concurrent work and shared buffers can change actual latency and peak memory.</p>
+<p id="path-cycle" class="warning"></p>
+<div class="path-scroll"><table><thead><tr><th>Route by outcome</th><th>Elapsed time</th><th>Slowest step</th><th>Largest working set</th></tr></thead><tbody id="path-rows"></tbody></table></div>
+</section>
 <section class="overview"><div><h2>External contract</h2><pre id="external"></pre></div><div><h2>Performance requirements</h2><pre id="requirements"></pre></div><div><h2>Open questions</h2><ul id="questions"></ul></div></section>
 <section class="results"><div><h2>Validation</h2><div id="validation"></div></div><div><h2>Performance analysis</h2><p>Predictions are estimates, not proof that pipeline requirements are met.</p><div id="predictions"></div></div></section>
 <details><summary>Specification editor · JSON</summary><p>Edit operations, connections, requirements and model parameters. Extension fields are preserved. Save validates the complete document in draft mode.</p><label for="editor">Authoritative specification</label><textarea id="editor" spellcheck="false"></textarea><button id="apply">Apply JSON to view</button></details>

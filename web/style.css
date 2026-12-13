@@ -32,3 +32,22 @@ dtp-diagram{position:sticky;top:12px}
 dtp-diagram{clear:both;cursor:grab;touch-action:none;user-select:none;overscroll-behavior:contain}
 dtp-diagram .node{cursor:grab}
 dtp-diagram.dragging,dtp-diagram.dragging *{cursor:grabbing}
+.metric-toggle{display:flex;align-items:center;gap:5px;margin:0 0 14px;color:#365f5a;cursor:pointer}
+.metric-toggle input{accent-color:var(--accent)}
+.node .metric,.link .metric{text-anchor:middle;font:600 11px system-ui;fill:#116758;font-variant-numeric:tabular-nums}
+.link .metric{paint-order:stroke;stroke:white;stroke-width:6px;stroke-linejoin:round}
+.hide-estimates .metric{display:none}
+#paths{background:white;border:1px solid var(--line);border-radius:6px;margin:24px 0;padding:22px;font-size:13px}
+#paths h2 span{display:inline;margin-left:12px;font-size:12px}
+#all-paths{float:right;margin:0 0 10px 12px}
+.path-scroll{overflow:auto;clear:both}
+#paths table{border-collapse:collapse;width:100%;text-align:left;font-variant-numeric:tabular-nums}
+#paths th{background:#f2f7f6;color:#365f5a}
+#paths td,#paths th{border-bottom:1px solid var(--line);padding:12px;min-width:135px;overflow-wrap:anywhere}
+#paths td:first-child{width:40%;min-width:245px}
+#paths td button{padding:6px 9px;text-align:left;line-height:1.5}
+#paths td button[aria-pressed=true]{background:var(--accent);color:white}
+#paths details{border:none;padding:5px 0 0 8px;font-size:12px;color:#506769}
+#paths summary{font-weight:400}
+.off-path{opacity:.16}
+.diagram-panel h2 a{font-size:12px;margin-left:12px;color:var(--accent)}
