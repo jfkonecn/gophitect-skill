@@ -16,6 +16,7 @@ go test ./...
 ./dtp spec validate my-pipeline.json --draft
 ./dtp spec validate examples/create-user.json
 ./dtp spec analyze examples/create-user.json
+./dtp spec render examples/create-user.json -o /tmp/create-user.mmd
 ./dtp spec render examples/create-user.json -o /tmp/create-user.html
 ./dtp spec prompt examples/create-user.json -o /tmp/implement-create-user.md
 ./dtp serve examples/create-user.json --port 8080
@@ -24,6 +25,8 @@ go test ./...
 `-buildvcs=false` supports exported workspaces without intact Git metadata; omit it in a normal clone if VCS stamping is desired.
 
 Open the exact URL printed by `serve` (normally `http://127.0.0.1:8080`). Select nodes or edges to inspect/edit their JSON properties. The full specification editor edits operations, connections, requirements, and model parameters. **Apply** previews locally; **Validate & save** persists; **Recalculate models** evaluates the current editor contents without saving. The server validates in draft mode before saving. Reload discards unsaved edits. A stale file revision produces HTTP 409 so another editor's work is not silently overwritten.
+
+`dtp spec render` writes Mermaid flowchart source to stdout or a file. Paste it into a Mermaid code block in Markdown. Use a `.html` output path for the standalone interactive review.
 
 The server edits the supplied file. Copy the example if you want to retain its original content. Standalone HTML embeds all assets, specification data, validation and analysis; it supports inspection and local preview, but requires `serve` for persistence and recalculation. No assets are loaded from a CDN. Browser visual QA could not be completed in the development environment because no browser was connected; automated checks cover rendered HTML and HTTP behavior.
 

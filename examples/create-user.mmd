@@ -1,0 +1,31 @@
+flowchart LR
+    n0["Input: request (HTTPRequest)"]
+    n1["receive (I/O)"]
+    n2["decode (Transform)"]
+    n3["validate (Validate)"]
+    n4["construct (Transform)"]
+    n5["persist (Write)"]
+    n6["bad-request (Transform)"]
+    n7["invalid-input (Transform)"]
+    n8["conflict (Transform)"]
+    n9["unavailable (Transform)"]
+    n10["created (Transform)"]
+    n11["respond (Return)"]
+    n12["Output: response (HTTPResponse)"]
+    n0 -->|"request"| n1
+    n1 -->|"body"| n2
+    n1 -->|"rejected → error"| n6
+    n2 -->|"candidate"| n3
+    n2 -->|"malformed → error"| n6
+    n3 -->|"valid"| n4
+    n3 -->|"invalid → error"| n7
+    n4 -->|"user"| n5
+    n5 -->|"saved → user"| n10
+    n5 -->|"duplicate → error"| n8
+    n5 -->|"failed → error"| n9
+    n6 -->|"response"| n11
+    n7 -->|"response"| n11
+    n8 -->|"response"| n11
+    n9 -->|"response"| n11
+    n10 -->|"response"| n11
+    n11 -->|"result → response"| n12
