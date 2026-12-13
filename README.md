@@ -24,7 +24,7 @@ go test ./...
 
 `-buildvcs=false` supports exported workspaces without intact Git metadata; omit it in a normal clone if VCS stamping is desired.
 
-Open the exact URL printed by `serve` (normally `http://127.0.0.1:8080`). The **Show estimates** checkbox toggles elapsed time and working memory on operations and connections. Units adapt to the magnitude, and a dash means unknown. These are per-invocation estimates. Click a node or connection to inspect it. Editing a bundled equation previews the result directly on the diagram until you apply the change or select another item. Drag nodes to reposition them, or drag the background to scroll the diagram. **Reset layout** restores the automatic arrangement. Positions survive recalculation within the page and reset on reload or changes to the graph structure. The full specification editor edits operations, connections, requirements, and model parameters. **Apply** previews locally; **Validate & save** persists; **Recalculate models** evaluates the current editor contents without saving. The server validates in draft mode before saving. Reload discards unsaved edits. A stale file revision produces HTTP 409 so another editor's work is not silently overwritten.
+Open the exact URL printed by `serve` (normally `http://127.0.0.1:8080`). The **Show estimates** checkbox toggles elapsed time and working memory on operations and connections. Units adapt to the magnitude, and a dash means unknown. These are per-invocation estimates. Click a node or connection to inspect it. Editing a bundled equation previews the result directly on the diagram until you apply the change or select another item. Scroll down over the diagram to zoom out and up to zoom in. **Fit** shows the entire flow. Click the zoom percentage to return to 100%. Drag nodes to reposition them, or drag the background to pan. **Reset layout** restores the automatic arrangement. Positions survive recalculation within the page and reset on reload or changes to the graph structure. The full specification editor edits operations, connections, requirements, and model parameters. **Apply** previews locally; **Validate & save** persists; **Recalculate models** evaluates the current editor contents without saving. The server validates in draft mode before saving. Reload discards unsaved edits. A stale file revision produces HTTP 409 so another editor's work is not silently overwritten.
 
 `dtp spec render` writes standalone HTML by default. Select an operation or connection and choose independent **Clock time** and **Working memory** models. On **decode**, try second-order time and exponential memory. With the default 256-byte reference size, the two previews read 0.04176 ms and 7936 bytes. Change the clock speed to update only time. Each section has its own input size (`n`) and coefficients. Choose **No model** to remove one estimate. **Reset inputs** restores the last applied values. **Apply to preview** updates the local specification and marks changed values as estimates.
 
@@ -81,6 +81,28 @@ make build              # Go-only asset generation and executable build
 - Quantities include `value`, `unit` and `status`. Use `known`, `estimated`, or `unknown`. Unknown requires a null value; known/estimated requires a nonnegative finite numeric value. Absence means an optional property is unspecified, not zero. Model parameters use exact unit strings from metadata; automatic conversion and dimensional algebra are not implemented.
 - Functional requirements, invariants, assumptions and questions are distinct fields. Questions remain warnings even in strict mode, so reviewable plans can retain explicit open decisions.
 - Extra JSON fields at every level are retained, including future metadata. Numeric lexemes are preserved using `json.Number`. Formatting and key order are normalized on save. Duplicate keys, trailing documents, excessive nesting, and documents over 2 MiB are rejected. Specifications select models by ID/version; specification strings are never executed.
+
+### Implementation references
+
+Use `implementation_details` on an operation or connection for free text. Start with a brief summary, then describe the field mappings, business rules, or parameterized SQL and its bindings. The diagram shows the first line on the node. Select it to edit the full text, then use **Validate & save** in live mode. The generated prompt includes the text as design guidance. DTP never executes these snippets.
+
+Map each operation to its code locations in `implementation`. Connections can also list transport code. Each node shows its files, classes or receivers, and functions with their statuses. Hover over a node or connection for full names and notes. Select **Properties · JSON** to edit the mapping. Plans without this field remain valid.
+
+```json
+{
+  "implementation_details": "Insert the normalized user.\nMap UserRecord.email to users.email. Return a conflict if the unique constraint rejects the insert.",
+  "implementation": [
+    {
+      "file": {"name": "internal/users/store.go", "status": "existing"},
+      "class": {"name": "Store", "status": "existing"},
+      "function": {"name": "InsertUser", "status": "new"},
+      "note": "The existing store supports reads only. Add an atomic insert."
+    }
+  ]
+}
+```
+
+Each location requires a file. Use repository-relative paths for project files. Omit `class` for free functions and use it for receiver types in Go. Omit `function` for a file or class reference. Each status applies to its own definition. Use `existing` for a verified definition, `new` for a proposed addition and `unknown` when the source needs checking. Validation checks the reference structure. The planning skill and generated prompt direct the agent to verify symbols in the target repository and reuse compatible functions by default.
 
 ## Mathematical models
 
