@@ -1,9 +1,10 @@
 PREFIX ?= $(HOME)/.local
 BINDIR ?= $(PREFIX)/bin
 SKILLS_DIR ?= $(HOME)/.agents/skills
-SKILL_DIR := $(DESTDIR)$(SKILLS_DIR)/design-data-flow
+CLAUDE_SKILLS_DIR ?= $(HOME)/.claude/skills
 
-.PHONY: assets build test typecheck check install install-cli install-skill
+.PHONY: assets build test typecheck check install install-cli install-skill install-codex install-claude \
+        install-codex-skill install-claude-skill
 
 assets:
 	go generate ./web
@@ -20,12 +21,17 @@ typecheck:
 check: typecheck test
 
 install: install-cli install-skill
+install-codex: install-cli install-codex-skill
+install-claude: install-cli install-claude-skill
+install-skill: install-codex-skill install-claude-skill
 
 install-cli: build
 	install -d "$(DESTDIR)$(BINDIR)"
 	install -m 0755 dtp "$(DESTDIR)$(BINDIR)/dtp"
 
-install-skill:
+install-codex-skill: SKILL_DIR := $(DESTDIR)$(SKILLS_DIR)/design-data-flow
+install-claude-skill: SKILL_DIR := $(DESTDIR)$(CLAUDE_SKILLS_DIR)/design-data-flow
+install-codex-skill install-claude-skill:
 	install -d "$(SKILL_DIR)/schema" "$(SKILL_DIR)/examples"
 	install -m 0644 schema/pipeline.schema.json "$(SKILL_DIR)/schema/"
 	install -m 0644 examples/create-user.json "$(SKILL_DIR)/examples/"

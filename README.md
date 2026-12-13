@@ -14,9 +14,16 @@ export PATH="$HOME/.local/bin:$PATH"
 dtp --help
 ```
 
-This builds `dtp` and installs it in `~/.local/bin`. The `design-data-flow` skill, schema, documentation and example go in `~/.agents/skills/design-data-flow`. Run without sudo. Add the PATH export to your shell profile if needed, then start a new Codex session to use `$design-data-flow`.
+Run without sudo. The shared `dtp` executable goes in `~/.local/bin`. Add the PATH export to your shell profile if needed. Start a new session in either agent after installation.
 
-Run `make install` again after pulling changes to update the installed copies. Use `make install-skill` if you already have `dtp` on PATH, or `make install-cli` for just the binary. Override locations with `BINDIR` and `SKILLS_DIR`, for example `make install SKILLS_DIR="$HOME/.codex/skills"`. The installed files can be used independently of the clone.
+| Agent | Personal skill directory | Invocation |
+| --- | --- | --- |
+| Codex | `~/.agents/skills/design-data-flow/` | `$design-data-flow` |
+| [Claude Code](https://code.claude.com/docs/en/skills) | `~/.claude/skills/design-data-flow/` | `/design-data-flow` |
+
+Each directory includes the same skill, schema, documentation and example. Run `make install` again after pulling changes to update both copies. For one agent only, use `make install-claude` or `make install-codex`. Each includes the CLI. If `dtp` is already on PATH, use `make install-skill` for both skills or `make install-claude-skill` or `make install-codex-skill` for one. Use `make install-cli` for just the binary.
+
+Override locations with `BINDIR`, `SKILLS_DIR` (Codex) and `CLAUDE_SKILLS_DIR`. For example, `make install-claude CLAUDE_SKILLS_DIR="$HOME/.claude-work/skills"` targets a custom Claude Code configuration directory. The installed files work independently of the clone.
 
 ## Run
 
