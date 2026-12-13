@@ -59,7 +59,7 @@ func TestValidation(t *testing.T) {
 		{"bad shape", func(d Document) { d["operations"] = "oops" }, "expected"},
 		{"unknown model", func(d Document) { Obj(Map(List(d["operations"])[1]), "model")["id"] = "nope" }, "unknown model"},
 	}
-	exists := func(id, v string) bool { return id == "first-order" && v == "1.0" }
+	exists := func(id, v string) bool { return (id == "time-linear" || id == "memory-linear") && v == "1.0" }
 	if issues := Validate(example(t), false, exists); HasErrors(issues) {
 		t.Fatalf("example: %+v", issues)
 	}

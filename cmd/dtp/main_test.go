@@ -44,8 +44,8 @@ func TestRenderFormats(t *testing.T) {
 	if err := run(args, &out); err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.HasPrefix(out.Bytes(), []byte("flowchart LR\n")) || bytes.Count(out.Bytes(), []byte(" -->")) != 17 || !bytes.Contains(out.Bytes(), []byte(`n5 -->|"duplicate → error"| n8`)) {
-		t.Fatalf("unexpected flowchart:\n%s", out.String())
+	if !bytes.Contains(out.Bytes(), []byte("<html")) {
+		t.Fatal("expected HTML by default")
 	}
 	for _, ext := range []string{".mmd", ".html"} {
 		path := filepath.Join(t.TempDir(), "review"+ext)
@@ -56,7 +56,7 @@ func TestRenderFormats(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if ext == ".mmd" && !bytes.Equal(data, out.Bytes()) || ext == ".html" && !bytes.Contains(data, []byte("<html")) {
+		if ext == ".mmd" && (!bytes.HasPrefix(data, []byte("flowchart LR\n")) || bytes.Count(data, []byte(" -->")) != 17) || ext == ".html" && !bytes.Contains(data, []byte("<html")) {
 			t.Errorf("unexpected %s export", ext)
 		}
 	}

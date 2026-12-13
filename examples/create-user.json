@@ -101,7 +101,59 @@
       ],
       "side_effects": [
         "Read bounded HTTP request body"
-      ]
+      ],
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 1280,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 3000,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 4,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0.15,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 1280,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 512,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 1,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
+      }
     },
     {
       "id": "decode",
@@ -134,21 +186,54 @@
       ],
       "side_effects": [],
       "model": {
-        "id": "first-order",
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 1024,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 2400,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 30,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
         "version": "1.0",
         "parameters": {
           "n": {
             "value": 1024,
             "unit": "byte",
-            "status": "estimated",
-            "description": "Planning workload size, not an observed measurement"
+            "status": "estimated"
           },
-          "k": {
-            "value": 0.001,
-            "unit": "ms/byte",
-            "status": "estimated",
-            "description": "Synthetic demonstration coefficient, not a measured decoder cost. Replace with a benchmark on the chosen implementation and hardware.",
-            "provenance": "Illustrative example only; no empirical calibration"
+          "fixed_bytes": {
+            "value": 256,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 2,
+            "unit": "byte/byte",
+            "status": "estimated"
           }
         }
       }
@@ -184,7 +269,59 @@
       "errors": [
         "invalid: contract violation; HTTP 422"
       ],
-      "side_effects": []
+      "side_effects": [],
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 384,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 900,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 12,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 384,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 128,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 1.5,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
+      }
     },
     {
       "id": "construct",
@@ -208,7 +345,59 @@
         "Generate a collision-resistant UUID and UTC timestamp. Preserve normalized email and validated display name."
       ],
       "errors": [],
-      "side_effects": []
+      "side_effects": [],
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 320,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 1800,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 6,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 320,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 128,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 2,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
+      }
     },
     {
       "id": "persist",
@@ -251,7 +440,59 @@
       "side_effects": [
         "Insert one durable user row on success; allocate unique identity"
       ],
-      "algorithm": "Implementation selected later; storage must provide atomic insert and a unique normalized-email constraint"
+      "algorithm": "Implementation selected later; storage must provide atomic insert and a unique normalized-email constraint",
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 384,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 6000,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 8,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 2,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 384,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 1024,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 2,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
+      }
     },
     {
       "id": "bad-request",
@@ -275,7 +516,59 @@
         "JSON content type; no stack traces, database details or sensitive internal data in output."
       ],
       "errors": [],
-      "side_effects": []
+      "side_effects": [],
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 192,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 1200,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 5,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 192,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 128,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 2,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
+      }
     },
     {
       "id": "invalid-input",
@@ -300,7 +593,59 @@
         "Response status is 422."
       ],
       "errors": [],
-      "side_effects": []
+      "side_effects": [],
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 192,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 1200,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 5,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 192,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 128,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 2,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
+      }
     },
     {
       "id": "conflict",
@@ -325,7 +670,59 @@
         "Response status is 409."
       ],
       "errors": [],
-      "side_effects": []
+      "side_effects": [],
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 192,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 1200,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 5,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 192,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 128,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 2,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
+      }
     },
     {
       "id": "unavailable",
@@ -350,7 +747,59 @@
         "Response status is 503."
       ],
       "errors": [],
-      "side_effects": []
+      "side_effects": [],
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 192,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 1200,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 5,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 192,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 128,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 2,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
+      }
     },
     {
       "id": "created",
@@ -375,7 +824,59 @@
         "Response status is 201."
       ],
       "errors": [],
-      "side_effects": []
+      "side_effects": [],
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 384,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 1500,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 10,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 384,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 256,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 1.5,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
+      }
     },
     {
       "id": "respond",
@@ -404,7 +905,59 @@
       ],
       "side_effects": [
         "Write HTTP status, headers and response body"
-      ]
+      ],
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 512,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 3000,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 4,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0.15,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 512,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 512,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 1,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
+      }
     }
   ],
   "connections": [
@@ -424,6 +977,58 @@
       "buffer": {
         "capacity": 0,
         "unit": "items"
+      },
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 1280,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 120,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 0.25,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 1280,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 32,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 1,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
       }
     },
     {
@@ -446,6 +1051,58 @@
       "condition": {
         "outcome": "body",
         "description": "Take this edge only when the source emits this outcome."
+      },
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 1024,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 120,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 0.25,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 1024,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 32,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 1,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
       }
     },
     {
@@ -468,6 +1125,58 @@
       "condition": {
         "outcome": "rejected",
         "description": "Take this edge only when the source emits this outcome."
+      },
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 192,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 120,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 0.25,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 192,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 32,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 1,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
       }
     },
     {
@@ -490,6 +1199,58 @@
       "condition": {
         "outcome": "candidate",
         "description": "Take this edge only when the source emits this outcome."
+      },
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 384,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 120,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 0.25,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 384,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 32,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 1,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
       }
     },
     {
@@ -512,6 +1273,58 @@
       "condition": {
         "outcome": "malformed",
         "description": "Take this edge only when the source emits this outcome."
+      },
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 192,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 120,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 0.25,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 192,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 32,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 1,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
       }
     },
     {
@@ -534,6 +1347,58 @@
       "condition": {
         "outcome": "valid",
         "description": "Take this edge only when the source emits this outcome."
+      },
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 320,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 120,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 0.25,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 320,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 32,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 1,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
       }
     },
     {
@@ -556,6 +1421,58 @@
       "condition": {
         "outcome": "invalid",
         "description": "Take this edge only when the source emits this outcome."
+      },
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 192,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 120,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 0.25,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 192,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 32,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 1,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
       }
     },
     {
@@ -574,6 +1491,58 @@
       "buffer": {
         "capacity": 0,
         "unit": "items"
+      },
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 384,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 120,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 0.25,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 384,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 32,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 1,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
       }
     },
     {
@@ -596,6 +1565,58 @@
       "condition": {
         "outcome": "saved",
         "description": "Take this edge only when the source emits this outcome."
+      },
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 384,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 120,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 0.25,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 384,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 32,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 1,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
       }
     },
     {
@@ -618,6 +1639,58 @@
       "condition": {
         "outcome": "duplicate",
         "description": "Take this edge only when the source emits this outcome."
+      },
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 192,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 120,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 0.25,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 192,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 32,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 1,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
       }
     },
     {
@@ -640,6 +1713,58 @@
       "condition": {
         "outcome": "failed",
         "description": "Take this edge only when the source emits this outcome."
+      },
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 192,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 120,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 0.25,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 192,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 32,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 1,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
       }
     },
     {
@@ -658,6 +1783,58 @@
       "buffer": {
         "capacity": 0,
         "unit": "items"
+      },
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 384,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 120,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 0.25,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 384,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 32,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 1,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
       }
     },
     {
@@ -676,6 +1853,58 @@
       "buffer": {
         "capacity": 0,
         "unit": "items"
+      },
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 384,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 120,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 0.25,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 384,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 32,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 1,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
       }
     },
     {
@@ -694,6 +1923,58 @@
       "buffer": {
         "capacity": 0,
         "unit": "items"
+      },
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 384,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 120,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 0.25,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 384,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 32,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 1,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
       }
     },
     {
@@ -712,6 +1993,58 @@
       "buffer": {
         "capacity": 0,
         "unit": "items"
+      },
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 384,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 120,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 0.25,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 384,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 32,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 1,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
       }
     },
     {
@@ -730,6 +2063,58 @@
       "buffer": {
         "capacity": 0,
         "unit": "items"
+      },
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 512,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 120,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 0.25,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 512,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 32,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 1,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
       }
     },
     {
@@ -748,6 +2133,58 @@
       "buffer": {
         "capacity": 0,
         "unit": "items"
+      },
+      "model": {
+        "id": "time-linear",
+        "version": "1.0",
+        "parameters": {
+          "clock": {
+            "value": 3,
+            "unit": "GHz",
+            "status": "estimated"
+          },
+          "n": {
+            "value": 512,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_cycles": {
+            "value": 120,
+            "unit": "cycle",
+            "status": "estimated"
+          },
+          "cycles_per_byte": {
+            "value": 0.25,
+            "unit": "cycle/byte",
+            "status": "estimated"
+          },
+          "wait": {
+            "value": 0,
+            "unit": "ms",
+            "status": "estimated"
+          }
+        }
+      },
+      "memory_model": {
+        "id": "memory-linear",
+        "version": "1.0",
+        "parameters": {
+          "n": {
+            "value": 512,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "fixed_bytes": {
+            "value": 32,
+            "unit": "byte",
+            "status": "estimated"
+          },
+          "memory_factor": {
+            "value": 1,
+            "unit": "byte/byte",
+            "status": "estimated"
+          }
+        }
       }
     }
   ],
@@ -783,11 +2220,12 @@
     "POST is not idempotent: retrying after an ambiguous response may return 409.",
     "Each request executes independently; shared persistent state is the concurrency boundary.",
     "Connection descriptions are behavioral contracts; they do not assert distributed exactly-once delivery.",
-    "The decoder performance example uses a synthetic k = 0.001 ms/byte and n = 1024 bytes, yielding 1.024 ms. This demonstrates model execution, not measured performance or satisfaction of pipeline requirements."
+    "Every model input is illustrative. Each stage assumes a 3 GHz effective clock. Sizes describe a typical 1 KiB body, with headers, decoded fields, records and responses estimated separately. Shared payloads count toward each active working set. Do not sum these estimates for peak memory.",
+    "Connections represent in-process handoffs. Receive and respond include network waits, persist includes storage wait, and response-out uses the larger success payload. Branches are alternatives."
   ],
   "questions": [
     "Which storage engine and durability level are required?",
-    "Which hardware and decoder implementation should be calibrated for k?",
+    "Which hardware, payload distributions, cycle counts, working sets and I/O waits should be measured for calibration?",
     "What overload admission and queue capacity should be selected to satisfy the latency target?",
     "Should an explicit idempotency-key contract be added for retries?"
   ]

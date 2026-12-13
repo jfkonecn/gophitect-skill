@@ -24,15 +24,19 @@ go test ./...
 
 `-buildvcs=false` supports exported workspaces without intact Git metadata; omit it in a normal clone if VCS stamping is desired.
 
-Open the exact URL printed by `serve` (normally `http://127.0.0.1:8080`). Select nodes or edges to inspect/edit their JSON properties. The full specification editor edits operations, connections, requirements, and model parameters. **Apply** previews locally; **Validate & save** persists; **Recalculate models** evaluates the current editor contents without saving. The server validates in draft mode before saving. Reload discards unsaved edits. A stale file revision produces HTTP 409 so another editor's work is not silently overwritten.
+Open the exact URL printed by `serve` (normally `http://127.0.0.1:8080`). Click a node or connection to inspect it. Drag nodes to reposition them, or drag the background to scroll the diagram. **Reset layout** restores the automatic arrangement. Positions survive recalculation within the page and reset on reload or changes to the graph structure. The full specification editor edits operations, connections, requirements, and model parameters. **Apply** previews locally; **Validate & save** persists; **Recalculate models** evaluates the current editor contents without saving. The server validates in draft mode before saving. Reload discards unsaved edits. A stale file revision produces HTTP 409 so another editor's work is not silently overwritten.
 
-`dtp spec render` writes Mermaid flowchart source to stdout or a file. Paste it into a Mermaid code block in Markdown. Use a `.html` output path for the standalone interactive review.
+`dtp spec render` writes standalone HTML by default. Select an operation or connection and choose independent **Clock time** and **Working memory** models. On **decode**, try second-order time and exponential memory. With the default 256-byte reference size, the two previews read 0.04176 ms and 7936 bytes. Change the clock speed to update only time. Each section has its own input size (`n`) and coefficients. Choose **No model** to remove one estimate. **Reset inputs** restores the last applied values. **Apply to preview** updates the local specification and marks changed values as estimates.
 
-The server edits the supplied file. Copy the example if you want to retain its original content. Standalone HTML embeds all assets, specification data, validation and analysis; it supports inspection and local preview, but requires `serve` for persistence and recalculation. No assets are loaded from a CDN. Browser visual QA could not be completed in the development environment because no browser was connected; automated checks cover rendered HTML and HTTP behavior.
+For custom Lua models, run `dtp serve` with `--models` and select **Apply & recalculate**. The server evaluates the model without saving. **Validate & save** writes to the supplied file, so copy the example first if you want to retain its original contents. Standalone HTML embeds the diagram, model metadata and initial analysis without a CDN. All bundled growth curves have local browser previews.
+
+Use a `.mmd` output path for a static Mermaid flowchart with calculation labels.
 
 Flags follow positional arguments. Run `dtp --help` for the complete command list. `spec init` refuses an existing destination. Other `-o` outputs replace their destination. Validation produces structured errors and warnings; errors return a nonzero exit status. Unknown model inputs are reported explicitly in analysis; `model predict` also returns nonzero for missing inputs or execution errors.
 
 ## Frontend development
+
+The SVG renderer uses the [Dagre browser bundle](https://github.com/dagrejs/dagre/blob/master/dist/dagre.esm.js) (3.1.5 including Graphlib) in `web/vendor/dagre.js`. Its MIT notice is embedded in exported pages. The adjacent declaration file describes the subset used by the renderer.
 
 Edit `web/app.ts` and `web/style.css`, then run `go generate ./web` to bundle and minify both into `web/dist/`. The Go renderer embeds those generated files, so rebuild and restart DTP after frontend changes. Keep the generated bundles in version control so a plain `go build` works from a fresh checkout; Go does not run generators automatically.
 
@@ -74,7 +78,21 @@ make build              # Go-only asset generation and executable build
 
 ## Mathematical models
 
-One first-order model ships in [`models/`](models/): `first-order@1.0`, predicting `t = k*n` in milliseconds. Its metadata is explicitly **illustrative**. No measured coefficient is bundled. The CreateUser example uses an estimated input size of 1024 bytes and a clearly labeled synthetic `k = 0.001 ms/byte`, yielding an illustrative decoder cost of **1.024 ms** in CLI analysis and the web interface. Other operations and connections remain unknown. This is a demonstration, not a measured performance forecast or proof of pipeline requirements.
+Each operation and connection accepts two optional references. The example uses `model` for time (`time-linear@1.0`) and `memory_model` for memory (`memory-linear@1.0`). Analysis returns the corresponding `prediction` and `memory` independently. Older `clock-memory@1.0` references still run and split into two linear models when you apply edits in the inspector.
+
+Choose a curve separately for each calculation. For the nonlinear curves, `x = n / scale`, where `scale` is the reference block size in bytes. All four match at one block. The inspector defaults to 256 bytes when switching from linear.
+
+| Growth | Model suffix | Effective work W |
+| --- | --- | --- |
+| First order | linear | n |
+| Second order | quadratic | scale × x² |
+| Logarithmic | logarithmic | scale × log₂(1 + x) |
+| Exponential | exponential | scale × (2ˣ − 1) |
+
+- Elapsed time in milliseconds is `(fixed_cycles + W × cycles_per_byte) / (clock × 1,000,000) + wait`. Clock speed in GHz affects CPU work only.
+- Working memory in bytes is `ceil(fixed_bytes + W × memory_factor)`. Shared buffers, concurrent requests and alternative branches prevent simple addition into a pipeline peak.
+
+Replace the example coefficients with measurements before using them for capacity planning. The simpler `first-order@1.0` model remains available for time-only estimates using `t = k × n`.
 
 This command demonstrates arithmetic with a **synthetic coefficient**, not a performance forecast:
 
@@ -88,7 +106,7 @@ For calibrated work, replace `k` with an actual measurement and record hardware,
 
 Copy the bundled metadata format for new models. Declare identifier/version, description, predicted quantity, output unit, required parameters and units, applicability conditions, coefficient descriptions, source, validation status, and uncertainty. `minimum` is a hard input constraint; `validated_maximum` is a declared applicability bound that produces an extrapolation warning. The bundled maximum is illustrative, not experimental evidence. All declared parameters are required; unknown or missing values prevent execution. Additional parameters and unit mismatches are errors. `references` reserves model dependencies for future composition; it is not executed.
 
-A Lua source file defines `function predict(input)` and returns one finite number. The browser never executes Lua. `/api/analyze` evaluates selected models in a candidate specification; `/api/predict` accepts a registered model ID and parameters. Results include parameters, units, applicability, validation status, missing information and warnings. Applicability stays **unconfirmed** because operating conditions are not machine-verified.
+A Lua source file defines `function predict(input)` and returns a finite primary value in the declared output unit. An optional second return value supplies working memory as a nonnegative whole number of bytes, exposed as `memory_bytes`. The browser never executes Lua. `/api/analyze` evaluates selected models in a candidate specification; `/api/predict` accepts a registered model ID and parameters. Results include parameters, units, applicability, validation status, missing information and warnings. Applicability stays **unconfirmed** because operating conditions are not machine-verified.
 
 ## Execution and local-server boundaries
 

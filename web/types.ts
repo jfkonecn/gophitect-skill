@@ -34,6 +34,7 @@ export interface Operation extends Extensible {
   side_effects?: string[];
   algorithm?: string;
   model?: ModelReference;
+  memory_model?: ModelReference;
 }
 
 export interface Endpoint extends Extensible {
@@ -52,6 +53,7 @@ export interface Connection extends Extensible {
   ownership?: string;
   buffer?: { capacity: number | null; unit: string };
   model?: ModelReference;
+  memory_model?: ModelReference;
 }
 
 export interface Pipeline extends Extensible {
@@ -82,6 +84,7 @@ export interface Issue {
 }
 
 export interface Prediction {
+  memory_bytes?: number;
   model: string;
   parameters: Record<string, Quantity>;
   value: number | null;
@@ -98,12 +101,14 @@ export interface Report {
     id: string;
     kind: ItemKind;
     prediction?: Prediction;
+    memory?: Prediction;
     missing?: string;
   }[];
   warnings: string[];
 }
 
 export interface State {
+  models: { output_unit: string; id: string; version: string; description: string; validation_status: string; parameters: Record<string, { unit: string; description: string; minimum?: number; validated_maximum?: number }> }[];
   spec: Pipeline;
   analysis: Report;
   issues: Issue[];

@@ -52,7 +52,7 @@ func fail(w http.ResponseWriter, status int, e string) {
 	send(w, status, map[string]string{"error": e})
 }
 func (s *Server) state(ctx context.Context, d spec.Document) render.State {
-	return render.State{Spec: d, Analysis: analysis.Run(ctx, d, s.registry), Issues: analysis.Validate(d, true, s.registry), Live: true, Token: s.token, Revision: revision(d)}
+	return render.State{Models: s.registry.List(), Spec: d, Analysis: analysis.Run(ctx, d, s.registry), Issues: analysis.Validate(d, true, s.registry), Live: true, Token: s.token, Revision: revision(d)}
 }
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")

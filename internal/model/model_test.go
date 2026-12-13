@@ -25,7 +25,7 @@ func params() map[string]any {
 func TestDiscoveryAndMetadata(t *testing.T) {
 	r := registry(t)
 	m, e := r.Get("first-order")
-	if e != nil || m.Version != "1.0" || m.Source == "" || len(r.List()) != 1 {
+	if e != nil || m.Version != "1.0" || m.Source == "" || !r.Exists("clock-memory", "1.0") {
 		t.Fatalf("metadata: %v", e)
 	}
 	if _, e = r.Get("missing"); e == nil {
@@ -108,5 +108,64 @@ func TestMathOnlyAndCancellation(t *testing.T) {
 	cancel()
 	if _, e = Execute(ctx, `while true do end`, nil); e == nil {
 		t.Fatal("cancel ignored")
+	}
+}
+
+func TestClockMemory(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("bounded workers require Linux")
+	}
+	m, err := registry(t).Get("clock-memory")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ clock, n, elapsed, memory float64 }{
+		{2, 1000, 2.001, 1510},
+		{4, 1000, 2.0005, 1510},
+		{2, 2000, 2.0015, 3010},
+		{2, 1, 2.0005005, 12},
+	} {
+		p := map[string]any{}
+		for name, v := range map[string]float64{"clock": tc.clock, "n": tc.n, "fixed_cycles": 1000, "cycles_per_byte": 1, "wait": 2, "fixed_bytes": 10, "memory_factor": 1.5} {
+			p[name] = map[string]any{"unit": m.Parameters[name].Unit, "value": v, "status": "estimated"}
+		}
+		r := m.Predict(context.Background(), p)
+		if r.Value == nil || math.Abs(*r.Value-tc.elapsed) > 1e-12 || r.MemoryBytes == nil || *r.MemoryBytes != tc.memory {
+			t.Fatalf("case %+v: %+v", tc, r)
+		}
+		p["clock"].(map[string]any)["value"] = 0.0
+		if _, _, _, err := m.Inputs(p); err == nil {
+			t.Fatal("accepted zero clock speed")
+		}
+	}
+}
+
+func TestIndependentCurves(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("bounded workers require Linux")
+	}
+	r := registry(t)
+	values := map[string]float64{"n": 768, "scale": 256, "clock": 2, "fixed_cycles": 100, "cycles_per_byte": 2, "wait": 0.5, "fixed_bytes": 128, "memory_factor": 1.5}
+	for curve, work := range map[string]float64{"linear": 768, "quadratic": 2304, "logarithmic": 512, "exponential": 1792} {
+		for _, resource := range []string{"time", "memory"} {
+			t.Run(resource+"-"+curve, func(t *testing.T) {
+				m, err := r.Get(resource + "-" + curve)
+				if err != nil {
+					t.Fatal(err)
+				}
+				p := map[string]any{}
+				for name, meta := range m.Parameters {
+					p[name] = map[string]any{"value": values[name], "unit": meta.Unit, "status": "estimated"}
+				}
+				expected, unit := 0.5+(100+2*work)/2e6, "ms"
+				if resource == "memory" {
+					expected, unit = 128+1.5*work, "byte"
+				}
+				result := m.Predict(context.Background(), p)
+				if result.Value == nil || math.Abs(*result.Value-expected) > 1e-10 || result.Unit != unit || result.MemoryBytes != nil {
+					t.Fatalf("expected %v %s, got %+v", expected, unit, result)
+				}
+			})
+		}
 	}
 }

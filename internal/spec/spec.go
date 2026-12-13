@@ -357,6 +357,7 @@ func Validate(d Document, draft bool, modelExists func(string, string) bool) []I
 		portset(id, "inputs", List(o["inputs"]))
 		portset(id, "outputs", List(o["outputs"]))
 		checkModel(Obj(o, "model"), "operations."+id+".model")
+		checkModel(Obj(o, "memory_model"), "operations."+id+".memory_model")
 	}
 	connected := map[string]bool{}
 	for _, v := range List(d["connections"]) {
@@ -388,6 +389,7 @@ func Validate(d Document, draft bool, modelExists func(string, string) bool) []I
 			}
 		}
 		checkModel(Obj(c, "model"), "connections."+id+".model")
+		checkModel(Obj(c, "memory_model"), "connections."+id+".memory_model")
 	}
 	for key, p := range ports {
 		if strings.Contains(key, "/inputs/") && p["required"] != false && !connected[key] {

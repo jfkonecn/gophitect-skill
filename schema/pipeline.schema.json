@@ -258,6 +258,9 @@
         "algorithm": {
           "type": "string"
         },
+        "memory_model": {
+          "$ref": "#/$defs/model"
+        },
         "model": {
           "$ref": "#/$defs/model"
         },
@@ -336,6 +339,9 @@
             "unit"
           ],
           "additionalProperties": true
+        },
+        "memory_model": {
+          "$ref": "#/$defs/model"
         },
         "model": {
           "$ref": "#/$defs/model"

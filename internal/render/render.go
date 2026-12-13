@@ -3,6 +3,7 @@ package render
 import (
 	"encoding/json"
 	"github.com/jfkonecn/gophitect-skill/internal/analysis"
+	"github.com/jfkonecn/gophitect-skill/internal/model"
 	"github.com/jfkonecn/gophitect-skill/internal/spec"
 	"github.com/jfkonecn/gophitect-skill/web"
 	"html/template"
@@ -10,12 +11,13 @@ import (
 )
 
 type State struct {
-	Spec     spec.Document   `json:"spec"`
-	Analysis analysis.Report `json:"analysis"`
-	Issues   []spec.Issue    `json:"issues"`
-	Live     bool            `json:"live"`
-	Token    string          `json:"token"`
-	Revision string          `json:"revision"`
+	Models   []model.Metadata `json:"models"`
+	Spec     spec.Document    `json:"spec"`
+	Analysis analysis.Report  `json:"analysis"`
+	Issues   []spec.Issue     `json:"issues"`
+	Live     bool             `json:"live"`
+	Token    string           `json:"token"`
+	Revision string           `json:"revision"`
 }
 
 func HTML(w io.Writer, s State) error {

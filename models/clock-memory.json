@@ -1,0 +1,23 @@
+{
+  "id": "clock-memory",
+  "version": "1.0",
+  "description": "Time = cycles ÷ clock rate + wait. Memory = fixed bytes + data size × memory factor.",
+  "predicts": "Elapsed time and working memory per invocation or transfer",
+  "output_unit": "ms",
+  "parameters": {
+    "clock": {"unit": "GHz", "minimum": 0.000000001, "description": "Effective CPU clock speed (1 GHz = 1,000,000 cycles/ms)"},
+    "n": {"unit": "byte", "minimum": 0, "description": "Data processed by this operation or carried by this transfer"},
+    "fixed_cycles": {"unit": "cycle", "minimum": 0, "description": "CPU setup cost independent of payload size", "coefficient": true},
+    "cycles_per_byte": {"unit": "cycle/byte", "minimum": 0, "description": "CPU work per processed byte", "coefficient": true},
+    "wait": {"unit": "ms", "minimum": 0, "description": "Non-overlapping wait independent of CPU clock speed"},
+    "fixed_bytes": {"unit": "byte", "minimum": 0, "description": "Fixed working storage per invocation"},
+    "memory_factor": {"unit": "byte/byte", "minimum": 0, "description": "Live payload and scratch bytes per input byte", "coefficient": true}
+  },
+  "conditions": ["One invocation or transfer at a constant effective clock rate", "No overlap between CPU processing and wait time", "Working sets may share data across stages and cannot be summed for peak memory"],
+  "coefficients": ["Calibrate with measurements on the target hardware and workload"],
+  "source": "Illustrative CPU cycle budget and linear working-set estimate",
+  "validation_status": "illustrative",
+  "uncertainty": "No benchmark calibration. Excludes scheduling, contention and allocator overhead unless included in the inputs.",
+  "references": [],
+  "script": "clock-memory.lua"
+}

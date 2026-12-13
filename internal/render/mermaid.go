@@ -4,11 +4,36 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/jfkonecn/gophitect-skill/internal/analysis"
+	"github.com/jfkonecn/gophitect-skill/internal/model"
 	"github.com/jfkonecn/gophitect-skill/internal/spec"
 )
 
 // Mermaid renders a validated pipeline as a standalone Mermaid flowchart.
-func Mermaid(d spec.Document) string {
+func Mermaid(d spec.Document, report analysis.Report) string {
+	annotations := make(map[string]string)
+	for _, entry := range report.Entries {
+		for _, p := range []*model.Result{entry.Prediction, entry.Memory} {
+			if p == nil {
+				continue
+			}
+			result := "Prediction unavailable"
+			if len(p.Missing) > 0 {
+				result = "Missing " + strings.Join(p.Missing, ", ")
+			} else if p.Value != nil {
+				result = fmt.Sprintf("%.8g %s", *p.Value, p.Unit)
+				if p.MemoryBytes != nil {
+					result += fmt.Sprintf(" · %.0f bytes", *p.MemoryBytes)
+				}
+				if p.Model == "first-order@1.0" {
+					k, n := spec.Obj(p.Parameters, "k"), spec.Obj(p.Parameters, "n")
+					result = fmt.Sprintf("%v %s × %v %s = %s", k["value"], k["unit"], n["value"], n["unit"], result)
+				}
+			}
+			annotations[entry.Kind+"/"+entry.ID] += "<br/>" + mermaidLabel(p.Model+" ("+p.ValidationStatus+", "+p.Applicability+")") + "<br/>" + mermaidLabel(result)
+		}
+
+	}
 	var b strings.Builder
 	b.WriteString("flowchart LR\n")
 	// Generated IDs keep spec identifiers (including Mermaid keywords) in labels only.
@@ -26,7 +51,7 @@ func Mermaid(d spec.Document) string {
 			case "outputs":
 				label = "Output: " + label
 			}
-			fmt.Fprintf(&b, "    %s[\"%s\"]\n", node, mermaidLabel(label))
+			fmt.Fprintf(&b, "    %s[\"%s\"]\n", node, mermaidLabel(label)+annotations[group+"/"+id])
 		}
 	}
 	endpoint := func(ep map[string]any, group string) string {
@@ -43,7 +68,7 @@ func Mermaid(d spec.Document) string {
 		if label != target {
 			label += " → " + target
 		}
-		fmt.Fprintf(&b, "    %s -->|\"%s\"| %s\n", endpoint(from, "inputs"), mermaidLabel(label), endpoint(to, "outputs"))
+		fmt.Fprintf(&b, "    %s -->|\"%s\"| %s\n", endpoint(from, "inputs"), mermaidLabel(label)+annotations["connections/"+spec.Str(c["id"])], endpoint(to, "outputs"))
 	}
 	return b.String()
 }

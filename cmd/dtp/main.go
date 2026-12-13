@@ -27,7 +27,7 @@ const usage = `DTP — Data Transport Phenomena
   dtp spec init <name> [-o file.json]
   dtp spec validate <file> [--draft] [--models directory]
   dtp spec analyze <file> [-o report.json] [--models directory]
-  dtp spec render <file> [-o pipeline.mmd | pipeline.html] [--models directory]
+  dtp spec render <file> [-o pipeline.html | pipeline.mmd] [--models directory]
   dtp spec prompt <file> [-o implementation.md] [--models directory]
   dtp serve <file> [--port 8080] [--models directory]
   dtp model list [--models directory]
@@ -212,16 +212,16 @@ func run(args []string, out io.Writer) error {
 		_ = jsonOut(issues)
 		return fmt.Errorf("specification validation failed")
 	}
-	if action == "render" && !strings.HasSuffix(strings.ToLower(*dest), ".html") {
-		return write([]byte(render.Mermaid(d)))
-	}
 	report := analysis.Run(ctx, d, r)
+	if action == "render" && strings.HasSuffix(strings.ToLower(*dest), ".mmd") {
+		return write([]byte(render.Mermaid(d, report)))
+	}
 	switch action {
 	case "analyze":
 		return jsonOut(report)
 	case "render":
 		var b strings.Builder
-		if e = render.HTML(&b, render.State{Spec: d, Analysis: report, Issues: issues}); e != nil {
+		if e = render.HTML(&b, render.State{Models: r.List(), Spec: d, Analysis: report, Issues: issues}); e != nil {
 			return e
 		}
 		return write([]byte(b.String()))

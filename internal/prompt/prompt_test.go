@@ -16,7 +16,7 @@ func TestSelfContainedPrompt(t *testing.T) {
 	}
 	r, _ := model.Discover("")
 	text := Generate(d, analysis.Run(context.Background(), d, r))
-	for _, want := range []string{"unique normalized-email constraint", "side_effects", "latency_p99", "Verification requirements", "Unresolved assumptions", "No performance model selected", "questions", "first-order", "not requirements"} {
+	for _, want := range []string{"unique normalized-email constraint", "side_effects", "latency_p99", "Verification requirements", "Unresolved assumptions", "memory-linear", "questions", "time-linear", "not requirements"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("prompt missing %s", want)
 		}

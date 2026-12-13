@@ -78,6 +78,7 @@ func Discover(dir string) (Registry, error) {
 	if e := r.read(models.Files); e != nil {
 		return nil, e
 	}
+	r.addCurves()
 	if dir != "" {
 		if e := r.read(os.DirFS(dir)); e != nil {
 			return nil, e
@@ -146,6 +147,7 @@ func readBounded(f fs.FS, name string, n int64) ([]byte, error) {
 }
 
 type Result struct {
+	MemoryBytes      *float64       `json:"memory_bytes,omitempty"`
 	Model            string         `json:"model"`
 	Parameters       map[string]any `json:"parameters"`
 	Value            *float64       `json:"value"`
@@ -226,12 +228,13 @@ func (m Model) Predict(ctx context.Context, params map[string]any) Result {
 	if len(missing) > 0 {
 		return r
 	}
-	x, e := Execute(ctx, m.Code, v)
+	output, e := execute(ctx, m.Code, v)
 	if e != nil {
 		r.Error = e.Error()
 		return r
 	}
-	r.Value = &x
+	r.Value = &output.Value
+	r.MemoryBytes = output.MemoryBytes
 	return r
 }
 
@@ -241,19 +244,25 @@ type request struct {
 	Inputs map[string]float64 `json:"inputs"`
 }
 type response struct {
-	Value float64 `json:"value"`
-	Error string  `json:"error,omitempty"`
+	MemoryBytes *float64 `json:"memory_bytes,omitempty"`
+	Value       float64  `json:"value"`
+	Error       string   `json:"error,omitempty"`
 }
 
 var slots = make(chan struct{}, 2)
 
 func Execute(ctx context.Context, code string, inputs map[string]float64) (float64, error) {
+	out, err := execute(ctx, code, inputs)
+	return out.Value, err
+}
+
+func execute(ctx context.Context, code string, inputs map[string]float64) (response, error) {
 	if len(code) > 65536 {
-		return 0, fmt.Errorf("Lua source exceeds 64 KiB")
+		return response{}, fmt.Errorf("Lua source exceeds 64 KiB")
 	}
 	for _, v := range inputs {
 		if math.IsNaN(v) || math.IsInf(v, 0) {
-			return 0, fmt.Errorf("nonfinite input")
+			return response{}, fmt.Errorf("nonfinite input")
 		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
@@ -262,15 +271,15 @@ func Execute(ctx context.Context, code string, inputs map[string]float64) (float
 	case slots <- struct{}{}:
 		defer func() { <-slots }()
 	case <-ctx.Done():
-		return 0, ctx.Err()
+		return response{}, ctx.Err()
 	}
 	exe, e := os.Executable()
 	if e != nil {
-		return 0, e
+		return response{}, e
 	}
 	b, e := json.Marshal(request{code, inputs})
 	if e != nil {
-		return 0, e
+		return response{}, e
 	}
 	cmd := exec.CommandContext(ctx, exe, "__dtp_model_worker")
 	cmd.Stdin = bytes.NewReader(b)
@@ -280,21 +289,21 @@ func Execute(ctx context.Context, code string, inputs map[string]float64) (float
 	cmd.Stderr = io.Discard
 	if e = cmd.Run(); e != nil {
 		if ctx.Err() != nil {
-			return 0, fmt.Errorf("model execution deadline exceeded")
+			return response{}, fmt.Errorf("model execution deadline exceeded")
 		}
-		return 0, fmt.Errorf("model worker failed or exceeded resource limits: %w", e)
+		return response{}, fmt.Errorf("model worker failed or exceeded resource limits: %w", e)
 	}
 	var r response
 	if e = json.Unmarshal(out.Bytes(), &r); e != nil {
-		return 0, fmt.Errorf("invalid worker response: %w", e)
+		return response{}, fmt.Errorf("invalid worker response: %w", e)
 	}
 	if r.Error != "" {
-		return 0, fmt.Errorf("%s", r.Error)
+		return response{}, fmt.Errorf("%s", r.Error)
 	}
 	if math.IsNaN(r.Value) || math.IsInf(r.Value, 0) {
-		return 0, fmt.Errorf("nonfinite model result")
+		return response{}, fmt.Errorf("nonfinite model result")
 	}
-	return r.Value, nil
+	return r, nil
 }
 func init() {
 	if len(os.Args) == 2 && os.Args[1] == "__dtp_model_worker" {
@@ -324,12 +333,12 @@ func worker() {
 		r.Error = e.Error()
 		return
 	}
-	r.Value, e = runLua(req)
+	r.Value, e = runLua(req, &r)
 	if e != nil {
 		r.Error = e.Error()
 	}
 }
-func runLua(req request) (float64, error) {
+func runLua(req request, out *response) (float64, error) {
 	if len(req.Code) > 65536 {
 		return 0, fmt.Errorf("script too large")
 	}
@@ -353,10 +362,19 @@ func runLua(req request) (float64, error) {
 	for k, v := range req.Inputs {
 		t.RawSetString(k, lua.LNumber(v))
 	}
-	if e := l.CallByParam(lua.P{Fn: f, NRet: 1, Protect: true}, t); e != nil {
+	if e := l.CallByParam(lua.P{Fn: f, NRet: 2, Protect: true}, t); e != nil {
 		return 0, e
 	}
-	v, ok := l.Get(-1).(lua.LNumber)
+	// A single-result Lua model is padded with nil by the VM.
+	if second := l.Get(-1); second != lua.LNil {
+		n, ok := second.(lua.LNumber)
+		bytes := float64(n)
+		if !ok || bytes < 0 || math.IsNaN(bytes) || math.IsInf(bytes, 0) || math.Trunc(bytes) != bytes {
+			return 0, fmt.Errorf("memory must be a finite nonnegative whole number of bytes")
+		}
+		out.MemoryBytes = &bytes
+	}
+	v, ok := l.Get(-2).(lua.LNumber)
 	if !ok || math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
 		return 0, fmt.Errorf("predict must return a finite number")
 	}
